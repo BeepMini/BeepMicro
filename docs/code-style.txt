@@ -1,0 +1,18 @@
+# BeepMicro Source Style
+
+Source remains deliberately verbose and documented because the builder removes
+comments and shortens identifiers from shipped files.
+
+* Use tabs for indentation and spaces inside parentheses: `function( value )`.
+* Wrap browser-facing modules in `( function( bm ) { ... } )( bm );`.
+* Put one blank line between logical sections and two before documented
+  functions or public API assignments.
+* Give public functions JSDoc with parameters, return value, and a short
+  purpose statement. Add comments where behaviour is not obvious from the
+  code.
+* Prefer named intermediate values and small helper functions to compressed
+  expressions or one-line event handlers.
+* Keep logical game dimensions separate from physical output resolution. Use
+  `bm.getWidth()` and `bm.getHeight()` for game layout.
+* Treat editor-exported data files as data: preserve their stable export format
+  rather than manually reformatting thousands of coordinate values.

@@ -1,0 +1,389 @@
+# BeepMicro v1
+
+## Goal
+
+BeepMicro v1 will provide the smallest useful set of systems needed to build a polished vector-based arcade shooter.
+
+The first version is deliberately limited. Features should only be included when the first game needs them or when they provide significant value for very little code.
+
+The initial target is js13kGames, so compressed size matters more than API completeness.
+
+---
+
+## 1. Core
+
+BeepMicro needs a minimal game loop and canvas setup.
+
+Responsibilities:
+
+* initialise the canvas
+* manage the game loop
+* provide delta or fixed-time updates
+* call update and render functions
+* handle browser focus and pause behaviour
+* handle canvas sizing
+
+The core should make starting a game require very little boilerplate.
+
+---
+
+## 2. Vector Renderer
+
+All game artwork is rendered from vector assets.
+
+The renderer should support:
+
+* integer coordinates
+* multiple paths
+* arbitrary registration points
+* position
+* rotation
+* scale
+* colour
+* alpha
+* line width
+* additive blending
+* optional glow
+
+The primary drawing API should remain extremely small.
+
+For example:
+
+```js
+draw(asset, x, y, scale, angle, colour);
+```
+
+Glow should initially use inexpensive repeated rendering rather than a more complicated bloom implementation.
+
+---
+
+## 3. Asset Format
+
+All visual assets share one format.
+
+This includes:
+
+* ships
+* enemies
+* bullets
+* effects
+* UI icons
+* font glyphs
+
+Assets are stored together and referenced using numeric IDs.
+
+Coordinates use integers but have no fixed dimensions. A bullet may occupy a 3 × 3 grid while a boss could span hundreds of grid units.
+
+Each asset contains:
+
+* one or more vector paths
+* registration point
+* optional metadata
+
+The initial data format should favour simplicity. More aggressive packing can be explored once real game assets exist and compressed sizes can be measured.
+
+---
+
+## 4. Vector Asset Editor
+
+A companion editor will create BeepMicro assets.
+
+The editor should support:
+
+* integer grid
+* add points
+* move points
+* delete points
+* multiple paths
+* registration point editing
+* common registration presets
+* zoom
+* scale preview
+* glow preview
+* copy/export asset data
+* estimated byte count
+
+The editor exports directly to BeepMicro's native format.
+
+SVG import and export are not required for v1.
+
+---
+
+## 5. Vector Fonts
+
+Fonts use exactly the same vector assets as everything else.
+
+A font maps characters to asset IDs.
+
+Glyph dimensions and advance widths are calculated when the font loads. Width overrides may be supported if required.
+
+The text renderer should initially support:
+
+* proportional characters
+* character spacing
+* scaling
+* colour
+* newline
+* positioning
+
+Text automatically inherits the advantages of the vector renderer, including glow, rotation and arbitrary scaling.
+
+---
+
+## 6. Input
+
+BeepMicro provides a small action-based input system.
+
+The first game needs actions such as:
+
+```js
+input.left;
+input.right;
+input.up;
+input.down;
+input.fire;
+```
+
+Keyboard support is required.
+
+Gamepad support should be included if it remains sufficiently small.
+
+Touch controls are not required for v1 unless the first game demonstrates a need for them.
+
+Games should also be able to bypass the abstraction and handle browser input directly.
+
+---
+
+## 7. Collision
+
+BeepMicro v1 does not include a physics engine.
+
+Instead, it provides small geometric collision functions.
+
+Required collision primitives:
+
+```js
+circleCircle();
+lineCircle();
+lineLine();
+pointCircle();
+```
+
+AABB box collision may also be included because of its small implementation cost and usefulness in future games.
+
+### Continuous bullet collision
+
+Fast bullets should be treated as lines between their previous and current positions.
+
+Instead of testing only the bullet's current position:
+
+```text
+previous position --------> current position
+```
+
+BeepMicro tests that complete movement against the target.
+
+This avoids fast projectiles passing through objects between frames.
+
+The same line intersection code can therefore support:
+
+* bullets
+* lasers
+* ray-like weapons
+* line hazards
+
+---
+
+## 8. Movement and Maths
+
+BeepMicro should include only frequently reused helpers.
+
+Candidates include:
+
+```js
+distance();
+angle();
+move();
+wrap();
+clamp();
+lerp();
+random();
+rotatePoint();
+```
+
+Functions should only remain in the library when they save meaningful game code overall.
+
+A helper that costs 30 bytes but saves every game 50 bytes is valuable. A helper used once probably belongs in the game.
+
+---
+
+## 9. Particles
+
+BeepMicro provides lightweight particle support rather than a configurable particle engine.
+
+A typical particle might contain:
+
+```js
+{
+	x,
+	y,
+	vx,
+	vy,
+	life,
+	asset
+}
+```
+
+Particles use normal vector assets and the normal renderer.
+
+Games control specialised particle behaviour themselves.
+
+Typical uses include:
+
+* sparks
+* trails
+* impacts
+* explosions
+* debris
+
+---
+
+## 10. Vector Destruction
+
+Vector destruction should be explored as a signature BeepMicro feature.
+
+An API might look like:
+
+```js
+explode(asset, x, y);
+```
+
+The system breaks the asset into its constituent line segments. Those segments then become moving particles.
+
+A destroyed ship can therefore physically disintegrate into the lines used to draw it.
+
+This provides a distinctive visual effect while reusing data already contained within the asset.
+
+---
+
+## 11. Audio
+
+BeepMicro v1 includes lightweight audio playback.
+
+Useful parts of the existing BeepMini audio system can be reused where appropriate.
+
+The public API should remain small:
+
+```js
+sfx(data);
+music(data);
+stopMusic();
+```
+
+BeepMicro does not need a music editor.
+
+Music can be:
+
+* written manually
+* generated
+* composed in another application
+* exported from BeepMini tools
+
+The library only needs a compact format and the ability to play it.
+
+---
+
+## 12. First Game
+
+BeepMicro should be developed alongside its first game rather than in isolation.
+
+The first game will be a vector arcade shooter.
+
+It should exercise the important parts of the engine:
+
+* player movement
+* vector ships
+* enemies
+* bullets
+* collision
+* score
+* vector fonts
+* particles
+* glow
+* explosions
+* sound effects
+* music
+* increasing difficulty
+
+The game acts as both a test and a demonstration.
+
+If a missing feature appears while developing the game, first determine whether it belongs in BeepMicro or only in that game.
+
+---
+
+## Build Order
+
+Development should roughly follow this order:
+
+1. Core loop
+2. Vector renderer
+3. Asset format
+4. Vector editor
+5. Player movement and controls
+6. Collision
+7. Basic enemies and shooting
+8. Vector fonts
+9. Particles
+10. Vector destruction
+11. Audio
+12. Game polish
+13. Size optimisation
+
+Optimisation should happen after the basic architecture works.
+
+Real minified and compressed output should determine optimisation decisions rather than assumptions about which source representation looks smallest.
+
+---
+
+## Not v1
+
+The following features are explicitly outside the initial scope:
+
+* tilemaps
+* tilemap editor
+* camera system
+* platform physics
+* general physics engine
+* polygon collision
+* pathfinding
+* ECS
+* scene management
+* UI framework
+* networking
+* complex animation system
+* asset loading system
+
+Some of these may become worthwhile later.
+
+Tilemaps are a particularly natural future extension. Tiles could simply reference vector asset IDs, allowing levels to use the same asset system as everything else.
+
+However, the first shooter does not need them.
+
+---
+
+## v1 Success Criteria
+
+BeepMicro v1 succeeds if it can produce a complete and enjoyable vector arcade shooter while remaining small enough to leave a substantial portion of the js13k budget available for the game itself.
+
+The engine should also demonstrate a recognisable visual identity through:
+
+* crisp vector artwork
+* glow
+* large numbers of moving objects
+* vector typography
+* particles
+* objects disintegrating into their own geometry
+
+Above all, BeepMicro should remain small enough that using it saves bytes rather than consuming the game's budget.
+
+**If a feature costs more than it gives back, it does not belong in BeepMicro.**

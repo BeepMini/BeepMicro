@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Hello</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>BeepMicro hello</h1><canvas id="game" width="640" height="360"></canvas><p>A minimal real-time loop.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** A smallest-possible BeepMicro game. */
+bm.init( { canvas: document.querySelector( '#game' ) } );
+bm.frame( function() {}, function() { bm.Draw.clear(); bm.Draw.text( 'Hello, BeepMicro!', 320, 180, { align: 'center', size: 24, colour: '#77e8ff' } ); } );
+</script></body></html>

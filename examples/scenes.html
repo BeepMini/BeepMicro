@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Scenes</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Scenes</h1><canvas id="game" width="640" height="280"></canvas><p>Press <kbd>Space</kbd> to switch between two named scenes.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Shows the complete lightweight scene lifecycle in a compact example. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); bm.Input.bind( 'next', 'Space' );
+bm.Scenes.add( 'title', { update() { if ( bm.Input.pressed( 'next' ) ) bm.Scenes.set( 'message' ); bm.Input.endFrame(); }, render() { bm.Draw.clear(); bm.Draw.text( 'TITLE SCENE', 320, 120, { align: 'center', size: 26, colour: '#77e8ff' } ); bm.Draw.text( 'PRESS SPACE', 320, 160, { align: 'center' } ); } } );
+bm.Scenes.add( 'message', { update() { if ( bm.Input.pressed( 'next' ) ) bm.Scenes.set( 'title' ); bm.Input.endFrame(); }, render() { bm.Draw.clear(); bm.Draw.text( 'SECOND SCENE', 320, 120, { align: 'center', size: 26, colour: '#ffcf70' } ); bm.Draw.text( 'PRESS SPACE', 320, 160, { align: 'center' } ); } } );
+bm.Scenes.start( 'title' );
+</script></body></html>

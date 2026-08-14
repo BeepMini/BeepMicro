@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>BeepMicro Breakout Level Editor</title>
+	<link rel="stylesheet" href="breakout-editor.css">
+</head>
+<body>
+	<header>
+		<h1>BeepMicro Breakout Level Editor</h1>
+			<p>Paint normal and arrow tiles; then copy the level object into <code>LEVELS</code>.</p>
+	</header>
+	<main>
+		<section class="workspace">
+			<div class="toolbar">
+				<label>Rows <input id="row-count" type="number" min="5" max="14" value="12"></label>
+				<button id="new-level" type="button">New level</button>
+				<button id="clear-level" type="button">Clear grid</button>
+			</div>
+			<h2>Palette</h2>
+			<div id="palette" class="palette" aria-label="Tile palette"></div>
+			<p class="hint">Click or drag to paint. Arrow bricks launch when broken and can trigger chain reactions.</p>
+			<div id="grid" class="grid" aria-label="Breakout level grid"></div>
+		</section>
+		<aside>
+			<section>
+				<h2>Export</h2>
+				<p class="hint">This is ready to paste as one entry inside the game’s <code>LEVELS</code> array.</p>
+				<textarea id="export-data" rows="17" readonly aria-label="Exported level data"></textarea>
+				<button id="copy-export" type="button">Copy level</button>
+				<p id="save-status" class="hint">Saved automatically in this browser.</p>
+			</section>
+			<section>
+				<h2>Load a level</h2>
+				<p class="hint">Paste an exported JSON level object to continue editing it.</p>
+				<textarea id="import-data" rows="10" aria-label="Level data to import"></textarea>
+				<button id="load-import" type="button">Load pasted level</button>
+			</section>
+		</aside>
+	</main>
+	<script src="breakout-editor.js"></script>
+</body>
+</html>

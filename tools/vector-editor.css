@@ -1,0 +1,25 @@
+/** Styles for the standalone BeepMicro vector asset authoring tool. */
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0d1020; color: #e8edff; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { padding: 20px max(24px, calc((100vw - 1180px) / 2)); border-bottom: 1px solid #293352; background: #13182d; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 4px; font-size: 1.5rem; }
+header p, .hint { color: #9cabc9; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; max-width: 1200px; margin: 0 auto; padding: 24px; }
+section { margin-bottom: 20px; padding: 16px; border: 1px solid #293352; border-radius: 10px; background: #13182d; }
+.workspace { min-width: 0; }
+.toolbar, .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+button { border: 1px solid #42547f; border-radius: 6px; padding: 8px 10px; background: #1e2946; color: inherit; font: inherit; cursor: pointer; }
+button:hover, button.active { border-color: #72e6ff; background: #27375c; }
+button:focus-visible, input:focus-visible { outline: 2px solid #ff7ac1; outline-offset: 2px; }
+canvas { display: block; width: 100%; height: auto; border: 1px solid #35456b; border-radius: 6px; background: #050816; touch-action: none; }
+label { display: grid; gap: 5px; margin: 10px 0; color: #c4cfea; }
+.toolbar label { font-size: .82rem; }
+.toolbar input[type="number"] { width: 62px; }
+label.checkbox { display: flex; align-items: center; gap: 8px; }
+input[type="range"] { accent-color: #72e6ff; }
+.path-list { display: grid; gap: 6px; margin-bottom: 10px; }
+.path-list button { text-align: left; }
+textarea { width: 100%; resize: vertical; border: 1px solid #42547f; border-radius: 6px; padding: 8px; background: #090c19; color: #b9f4ff; font: 12px/1.4 ui-monospace, monospace; }
+@media (max-width: 820px) { main { grid-template-columns: 1fr; } aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } aside section { margin: 0; } }

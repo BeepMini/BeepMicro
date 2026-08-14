@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Explosions</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Vector destruction and screenshake</h1><canvas id="game" width="640" height="320"></canvas><p>Click the ship to shatter its source lines. Each blast also shakes the screen.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Demonstrates vector destruction: assets disintegrate into their line segments. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); const ship = bm.asset( [ [ [ 0, -30 ], [ 19, 20 ], [ 0, 10 ], [ -19, 20 ], [ 0, -30 ] ] ] ); let visible = true;
+bm.Core.canvas.onclick = event => { const { x, y } = bm.pointerPosition( event ); if ( bm.Math.distance( x, y, 320, 160 ) < 60 && visible ) { bm.Particles.explode( ship, 320, 160, { colour: '#77e8ff', speed: 140, spin: 10, life: .8 } ); bm.shake( 8, .2 ); visible = false; } };
+bm.frame( dt => bm.Particles.update( dt ), () => { bm.Draw.clear(); if ( visible ) bm.Draw.asset( ship, 320, 160, { scale: 2, colour: '#77e8ff' } ); bm.Particles.draw(); bm.Draw.text( visible ? 'CLICK THE SHIP' : 'REFRESH TO TRY AGAIN', 320, 286, { align: 'center', size: 16 } ); } );
+</script></body></html>

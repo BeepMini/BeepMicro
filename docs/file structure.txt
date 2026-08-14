@@ -1,0 +1,1 @@
+See ../../beep8/* for an example of how the code should be structured and built.

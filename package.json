@@ -1,0 +1,14 @@
+{
+  "name": "beepmicro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tiny modular vector game library.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.10"
+  }
+}

@@ -1,0 +1,204 @@
+/*! BeepMicro v0.1.0 | MIT License */
+
+/**
+ * BeepMicro's shared public namespace.
+ *
+ * Every optional module adds one focused capability to this object. This lets
+ * games include only the modules they need without creating many globals.
+ */
+const bm = window.bm = window.bm || {};
+
+( function( bm ) {
+
+	/**
+	 * Canvas, timing, and real-time game-loop state.
+	 */
+	bm.Core = {};
+
+	let canvas;
+	let context;
+	let updateHandler;
+	let renderHandler;
+	let running = false;
+	let previousTime = 0;
+	let accumulatedTime = 0;
+
+
+	/**
+	 * Create a drawing canvas, or configure a canvas supplied by the game.
+	 *
+	 * @param {Object} [options={}] Canvas options
+	 * @param {HTMLCanvasElement} [options.canvas] Existing canvas to use
+	 * @param {number} [options.width=bm.CONFIG.CANVAS_WIDTH] Logical canvas width in pixels
+	 * @param {number} [options.height=bm.CONFIG.CANVAS_HEIGHT] Logical canvas height in pixels
+	 * @param {number} [options.resolution=bm.CONFIG.RESOLUTION] Physical pixels per logical coordinate
+	 * @param {HTMLElement} [options.container=document.body] Parent for a new canvas
+	 * @returns {HTMLCanvasElement} The active game canvas
+	 */
+	bm.init = function( options = {} ) {
+
+		const suppliedCanvas = options.canvas;
+		const logicalWidth = options.width ?? ( suppliedCanvas ? suppliedCanvas.width : bm.CONFIG.CANVAS_WIDTH );
+		const logicalHeight = options.height ?? ( suppliedCanvas ? suppliedCanvas.height : bm.CONFIG.CANVAS_HEIGHT );
+		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG.RESOLUTION ) || 1 );
+
+		canvas = suppliedCanvas || document.createElement( 'canvas' );
+
+		// The game always works in logical dimensions. Resolution increases only the
+		// physical pixel buffer, giving sharper screenshots without changing game
+		// coordinates, collision values, layout, or pointer positions.
+		canvas.width = Math.round( logicalWidth * resolution );
+		canvas.height = Math.round( logicalHeight * resolution );
+
+		// Add a newly-created canvas to the requested parent element.
+		if ( !canvas.parentNode ) {
+			( options.container || document.body ).appendChild( canvas );
+		}
+
+		context = canvas.getContext( '2d' );
+		context.lineCap = 'round';
+		context.lineJoin = 'round';
+
+		bm.Core.canvas = canvas;
+		bm.Core.ctx = context;
+		bm.Core.width = logicalWidth;
+		bm.Core.height = logicalHeight;
+		bm.Core.resolution = resolution;
+
+		return canvas;
+
+	};
+
+
+	/**
+	 * Return the logical game width, independent of output resolution.
+	 *
+	 * @returns {number} Width in game coordinates
+	 */
+	bm.getWidth = function() {
+
+		return bm.Core.width;
+
+	};
+
+
+	/**
+	 * Return the logical game height, independent of output resolution.
+	 *
+	 * @returns {number} Height in game coordinates
+	 */
+	bm.getHeight = function() {
+
+		return bm.Core.height;
+
+	};
+
+
+	/**
+	 * Start BeepMicro's fixed-update, display-synchronised render loop.
+	 *
+	 * Updates run in steady slices at CONFIG.UPDATE_RATE (60 by default), while
+	 * rendering runs once per display refresh. This keeps game logic, movement,
+	 * and collision consistent even when an individual display frame fluctuates.
+	 * The renderer is optional because a game may choose to draw manually.
+	 *
+	 * @param {Function} [updateFn] Function called once per frame with delta time
+	 * @param {Function} [renderFn] Function called once per frame to draw
+	 * @returns {void}
+	 */
+	bm.frame = function( updateFn, renderFn ) {
+
+		updateHandler = updateFn || function() {};
+		renderHandler = renderFn || function() {};
+		running = true;
+		previousTime = performance.now();
+		accumulatedTime = 0;
+
+		requestAnimationFrame( tick );
+
+	};
+
+
+	/**
+	 * Stop the loop after the current animation-frame callback completes.
+	 *
+	 * @returns {void}
+	 */
+	bm.stop = function() {
+
+		running = false;
+
+	};
+
+
+	/**
+	 * Convert a pointer event into the canvas's internal coordinate system.
+	 *
+	 * CSS often displays a canvas at a different size to its internal resolution.
+	 * This conversion keeps game pointer coordinates accurate in either case.
+	 *
+	 * @param {MouseEvent|PointerEvent} event Browser pointer event
+	 * @returns {{x:number, y:number}} Logical game position
+	 */
+	bm.pointerPosition = function( event ) {
+
+		const bounds = canvas.getBoundingClientRect();
+
+		return {
+			x: ( event.clientX - bounds.left ) * bm.Core.width / bounds.width,
+			y: ( event.clientY - bounds.top ) * bm.Core.height / bounds.height,
+		};
+
+	};
+
+
+	/**
+	 * Run zero or more fixed game updates, then one display-synchronised render.
+	 *
+	 * @param {number} now Current requestAnimationFrame timestamp in milliseconds
+	 * @returns {void}
+	 * @private
+	 */
+	function tick( now ) {
+
+		if ( !running ) return;
+
+		// Cap elapsed real time so returning to a paused tab cannot create a long
+		// catch-up loop. The update cap below also protects slower devices.
+		const elapsedTime = Math.min( ( now - previousTime ) / 1000, 0.1 );
+		const fixedDeltaTime = 1 / bm.CONFIG.UPDATE_RATE;
+		const maximumUpdates = bm.CONFIG.MAX_UPDATES_PER_FRAME;
+		let updateCount = 0;
+
+		previousTime = now;
+		accumulatedTime += elapsedTime;
+		bm.Core.renderDeltaTime = elapsedTime;
+
+		while ( accumulatedTime >= fixedDeltaTime && updateCount < maximumUpdates ) {
+
+			bm.Core.deltaTime = fixedDeltaTime;
+			updateHandler( fixedDeltaTime );
+			accumulatedTime -= fixedDeltaTime;
+			updateCount++;
+
+		}
+
+		// Drop excess whole updates rather than falling permanently behind. The small
+		// remainder is retained for the following frame, keeping timing smooth.
+		if ( updateCount === maximumUpdates ) {
+			accumulatedTime %= fixedDeltaTime;
+		}
+
+		// Expose the remaining fraction for future interpolated render helpers.
+		bm.Core.interpolation = accumulatedTime / fixedDeltaTime;
+
+		renderHandler();
+
+		// Renderer is optional because it belongs to a separately-included module.
+		bm.Draw?.present?.();
+
+		requestAnimationFrame( tick );
+
+	}
+
+} )( bm );

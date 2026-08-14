@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Font Character Sheet</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+
+<body>
+	<main>
+		<h1>Built-in vector font</h1>
+		<canvas id="game" width="640" height="480"></canvas>
+		<p>Character coverage, spacing, sizes, and line weights for the default font.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/**
+	 * Built-in font character sheet.
+	 *
+	 * This deliberately uses only bm.Draw.text(), demonstrating that normal game
+	 * text automatically uses the vector font without needing custom font setup.
+	 */
+		( function() {
+
+			'use strict';
+
+			const canvas = document.querySelector( '#game' );
+
+			/** Initialise the renderer before the character sheet's frame loop begins. */
+			bm.init( { canvas } );
+
+
+			/** Draw each test line at fixed positions so every glyph is easy to inspect. */
+			function render() {
+
+				bm.Draw.clear();
+
+				bm.Draw.text( 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 320, 42, { align: 'center', size: 20, colour: '#77e8ff', width: 1 } );
+				bm.Draw.text( '0123456789', 320, 78, { align: 'center', size: 20, colour: '#ba9cff', width: 1 } );
+				bm.Draw.text( '. ! ? : ; , _ / \\', 320, 114, { align: 'center', size: 20, colour: '#ffcf70', width: 1 } );
+
+				bm.Draw.line( 28, 145, 612, 145, { colour: '#314465', width: 1 } );
+				bm.Draw.text( 'NARROW: IIIII   WIDE: WWWWW', 320, 178, { align: 'center', size: 18, colour: '#b8ff97', width: 1.2 } );
+
+				bm.Draw.text( 'SMALL VECTOR TEXT', 320, 222, { align: 'center', size: 10, colour: '#ffffff', width: .75 } );
+				bm.Draw.text( 'MEDIUM VECTOR TEXT', 320, 260, { align: 'center', size: 16, colour: '#ffffff', width: 1.5 } );
+				bm.Draw.text( 'LARGE VECTOR TEXT', 320, 310, { align: 'center', size: 24, colour: '#ffffff', width: 2.5 } );
+
+				bm.Draw.line( 28, 342, 612, 342, { colour: '#314465', width: 1 } );
+				bm.Draw.text( 'THIN STROKE', 320, 374, { align: 'center', size: 18, colour: '#77e8ff', width: .75 } );
+				bm.Draw.text( 'NORMAL STROKE', 320, 408, { align: 'center', size: 18, colour: '#ba9cff', width: 1.5 } );
+				bm.Draw.text( 'HEAVY STROKE', 320, 444, { align: 'center', size: 18, colour: '#ff7696', width: 3 } );
+
+			}
+
+
+			bm.frame( () => { }, render );
+
+		} )();
+
+	</script>
+</body>
+
+</html>

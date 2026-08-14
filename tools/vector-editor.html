@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>BeepMicro Vector Editor</title>
+	<link rel="stylesheet" href="vector-editor.css">
+</head>
+<body>
+	<header>
+		<h1>BeepMicro Vector Editor</h1>
+		<p>Create native integer-coordinate vector assets for BeepMicro.</p>
+	</header>
+	<main>
+		<section class="workspace" aria-label="Asset editor">
+			<div class="toolbar">
+				<button type="button" data-mode="points" class="active">Edit points</button>
+				<button type="button" data-mode="origin">Set origin</button>
+				<button type="button" id="delete-point">Delete point</button>
+				<button type="button" id="mirror-path">Mirror path</button>
+				<label>Grid zoom <input id="grid-zoom" type="range" min="8" max="42" value="22"></label>
+				<label>Cells wide <input id="grid-width" type="number" min="2" max="64" value="16"></label>
+				<label>Cells high <input id="grid-height" type="number" min="2" max="64" value="16"></label>
+			</div>
+			<canvas id="editor-canvas" width="760" height="560" aria-label="Vector asset grid"></canvas>
+			<p class="hint">Click empty grid space to add a point. Drag a point to move it. Right-click a point to remove it.</p>
+		</section>
+		<aside>
+			<section>
+				<h2>Glyphs</h2>
+				<div id="glyph-list" class="path-list"></div>
+				<button type="button" id="add-glyph">Add glyph</button>
+				<button type="button" id="delete-glyph">Delete glyph</button>
+			</section>
+			<section>
+				<h2>Paths</h2>
+				<div id="path-list" class="path-list"></div>
+				<button type="button" id="add-path">Add path</button>
+				<button type="button" id="delete-path">Delete selected path</button>
+			</section>
+			<section>
+				<h2>Origin</h2>
+				<p class="hint">Fonts normally use 0, 0 as their baseline origin.</p>
+				<div class="button-row">
+					<button type="button" data-origin="zero">0, 0</button>
+					<button type="button" data-origin="center">Centre</button>
+					<button type="button" data-origin="bottom">Bottom</button>
+					<button type="button" data-origin="top">Top</button>
+				</div>
+			</section>
+			<section>
+				<h2>Preview</h2>
+				<canvas id="preview-canvas" width="300" height="240" aria-label="Asset preview"></canvas>
+				<label>Scale <input id="preview-scale" type="range" min="1" max="12" value="6"></label>
+				<label class="checkbox"><input id="preview-glow" type="checkbox" checked> Glow preview</label>
+			</section>
+			<section>
+				<h2>Export</h2>
+				<label>Glyph name <input id="asset-name" value="A" maxlength="12"></label>
+				<label>Advance width <input id="glyph-advance" type="number" min="0" max="64" value="3"></label>
+				<p id="byte-count">0 bytes</p>
+				<textarea id="export-data" rows="8" aria-label="Exported asset JavaScript" readonly></textarea>
+				<button type="button" id="copy-export">Copy app font module</button>
+				<p class="hint" id="save-status">Saved automatically in this browser.</p>
+				<button type="button" id="clear-saved">Clear saved project</button>
+			</section>
+			<section>
+				<h2>Load glyph collection</h2>
+				<p class="hint">Paste the exported glyph array to continue editing it.</p>
+				<textarea id="import-data" rows="6" aria-label="Glyph collection import data"></textarea>
+				<button type="button" id="load-import">Load pasted glyphs</button>
+			</section>
+		</aside>
+	</main>
+	<script src="vector-editor.js"></script>
+</body>
+</html>

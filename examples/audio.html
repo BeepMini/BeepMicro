@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Audio</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Sound effects</h1><canvas id="game" width="640" height="180"></canvas><p>Press <kbd>Space</kbd> to play a compact Web Audio blip.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** The audio module is intentionally a tiny effect primitive for v1. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); bm.Input.bind( 'play', 'Space' );
+bm.frame( () => { if ( bm.Input.pressed( 'play' ) ) bm.Audio.beep( 440 + Math.random() * 440, .09, 'square' ); bm.Input.endFrame(); }, () => { bm.Draw.clear(); bm.Draw.text( 'PRESS SPACE', 245, 95, { colour: '#77e8ff', size: 20 } ); } );
+</script></body></html>

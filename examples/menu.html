@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Menus</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Menus</h1>
+		<canvas id="game" width="640" height="480"></canvas>
+		<p>Choose: <kbd>↑</kbd> <kbd>↓</kbd> · Select: <kbd>Enter</kbd> or <kbd>Space</kbd></p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** A focused cookbook example for a scene-friendly BeepMicro menu. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+
+			bm.init( { canvas } );
+			bm.Input.bind( 'up', 'ArrowUp' );
+			bm.Input.bind( 'down', 'ArrowDown' );
+			bm.Input.bind( 'select', [ 'Enter', 'Space' ] );
+
+			let message = 'CHOOSE AN OPTION';
+
+			/** Update the message so the selected callback has a visible result. */
+			function choose( label ) {
+				message = `${label} SELECTED`;
+			}
+
+			const menu = bm.Menu.create( [
+				{ label: 'START GAME', select: () => choose( 'START GAME' ) },
+				{ label: 'OPTIONS', select: () => choose( 'OPTIONS' ) },
+				{ label: 'CREDITS', select: () => choose( 'CREDITS' ) },
+			], { y: 205, selectedColour: '#b8ff97' } );
+
+			/** Read menu input once per frame. */
+			function update() {
+				menu.update();
+				bm.Input.endFrame();
+			}
+
+			/** Draw the menu and its current selection result. */
+			function render() {
+				bm.Draw.clear();
+				bm.Draw.text( 'MENU EXAMPLE', 320, 120, { align: 'center', size: 30, colour: '#77e8ff' } );
+				menu.render();
+				bm.Draw.text( message, 320, 350, { align: 'center', size: 15, colour: '#ffcf70' } );
+			}
+
+			bm.frame( update, render );
+		} )();
+	</script>
+</body>
+</html>

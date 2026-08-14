@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Particles</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Vector particles</h1><canvas id="game" width="640" height="300"></canvas><p>Click the canvas to create a reusable-asset particle burst.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Particle effects reuse normal vector artwork instead of a separate format. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); const spark = bm.Shapes.cross( 6 );
+bm.Core.canvas.onclick = event => { const { x, y } = bm.pointerPosition( event ); for ( let i = 0; i < 24; i++ ) bm.Particles.add( { asset: spark, x, y, vx: bm.Util.random( -160, 160 ), vy: bm.Util.random( -160, 160 ), life: bm.Util.random( .3, .9 ), colour: '#77e8ff', glow: 5, additive: true } ); };
+bm.frame( dt => bm.Particles.update( dt ), () => { bm.Draw.clear(); bm.Particles.draw(); bm.Draw.text( `${bm.Particles.count} particles`, 12, 24, { colour: '#ffffff' } ); } );
+</script></body></html>

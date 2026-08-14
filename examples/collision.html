@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Collision</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Continuous bullet collision</h1><canvas id="game" width="640" height="240"></canvas><p>Move the mouse: the cyan trajectory tests against the circle.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Demonstrates why a moving bullet needs line-versus-circle collision. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); let mouse = { x: 40, y: 120 }; const target = { x: 440, y: 120, radius: 34 };
+bm.Core.canvas.onmousemove = event => { mouse = bm.pointerPosition( event ); };
+bm.frame( function() {}, function() { const hit = bm.Collision.lineCircle( 40, 120, mouse.x, mouse.y, target ); bm.Draw.clear(); bm.Draw.line( 40, 120, mouse.x, mouse.y, { colour: hit ? '#ff7696' : '#77e8ff' } ); bm.Draw.circle( mouse.x, mouse.y, 4, { colour: '#ffffff' } ); bm.Draw.circle( target.x, target.y, target.radius ); } );
+</script></body></html>

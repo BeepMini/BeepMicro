@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: High Scores</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Local high scores</h1><canvas id="game" width="640" height="360"></canvas><p>Click the canvas to add a random score. Scores persist in this browser. Press <kbd>R</kbd> to clear the demo table.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Demonstrates local save, sorted score insertion, display, and clearing. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); bm.Highscores.setStoragePrefix( 'beepmicro-highscore-demo' );
+bm.Core.canvas.onclick = () => bm.Highscores.addPrompted( 'arcade', Math.floor( Math.random() * 9000 ) + 1000 );
+window.addEventListener( 'keydown', event => { if ( event.code === 'KeyR' ) bm.Highscores.clear( 'arcade' ); } );
+bm.frame( () => {}, () => { bm.Draw.clear(); bm.Highscores.draw( 'arcade', 220, 70, { title: 'LOCAL HIGH SCORES', lineHeight: 25, colour: '#77e8ff', size: 18 } ); if ( !bm.Highscores.load( 'arcade' ).length ) bm.Draw.text( 'CLICK TO ADD A SCORE', 320, 300, { align: 'center', colour: '#b8ff97' } ); } );
+</script></body></html>

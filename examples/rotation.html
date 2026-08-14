@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Rotation</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Vector rotation</h1><canvas id="game" width="640" height="360"></canvas><p>Assets rotate around their registration point. Angles are specified in radians.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Demonstrates smooth shape rotation with centred and custom pivot points. */
+bm.init( { canvas: document.querySelector( '#game' ) } );
+
+// The centred ship rotates around its natural middle point at [ 0, 0 ].
+const ship = bm.asset( [ [ [ 0, -30 ], [ 17, 22 ], [ 0, 13 ], [ -17, 22 ], [ 0, -30 ] ] ], 0, 0 );
+// This arm's origin is at its left end, so it spins like a clock hand.
+const arm = bm.asset( [ [ [ 0, 0 ], [ 80, 0 ] ], [ [ 64, -9 ], [ 80, 0 ], [ 64, 9 ] ] ], 0, 0 );
+let time = 0;
+
+bm.frame(
+	function( dt ) { time += dt; },
+	function() {
+		bm.Draw.clear();
+		bm.Draw.text( 'CENTRED ROTATION', 160, 55, { align: 'center', size: 14, colour: '#77e8ff' } );
+		bm.Draw.asset( ship, 160, 180, { angle: time, scale: 2, colour: '#77e8ff' } );
+		bm.Draw.circle( 160, 180, 3, { colour: '#ffffff' } );
+
+		bm.Draw.text( 'CUSTOM PIVOT', 480, 55, { align: 'center', size: 14, colour: '#ff7696' } );
+		bm.Draw.asset( arm, 480, 180, { angle: -time * 1.5, width: 2, colour: '#ff7696' } );
+		bm.Draw.circle( 480, 180, 3, { colour: '#ffffff' } );
+
+		bm.Draw.text( 'angle: time', 160, 310, { align: 'center', size: 14 } );
+		bm.Draw.text( 'originX: 0, originY: 0', 480, 310, { align: 'center', size: 14 } );
+	}
+);
+</script></body></html>

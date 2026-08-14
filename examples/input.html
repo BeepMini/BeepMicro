@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Input</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Action input</h1><canvas id="game" width="640" height="240"></canvas><p>Move the ship with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Maps several physical keys to two named game actions. */
+bm.init( { canvas: document.querySelector( '#game' ) } ); bm.Input.bind( 'left', [ 'ArrowLeft', 'KeyA' ] ); bm.Input.bind( 'right', [ 'ArrowRight', 'KeyD' ] ); const ship = bm.asset( [ [ [ -15, 10 ], [ 0, -14 ], [ 15, 10 ], [ 0, 5 ], [ -15, 10 ] ] ] ); let x = 320;
+bm.frame( dt => { x += ( bm.Input.held( 'right' ) - bm.Input.held( 'left' ) ) * 260 * dt; x = bm.Util.clamp( x, 20, 620 ); bm.Input.endFrame(); }, () => { bm.Draw.clear(); bm.Draw.asset( ship, x, 120, { colour: '#b8ff97', glow: 7, additive: true } ); } );
+</script></body></html>

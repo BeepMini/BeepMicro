@@ -1,0 +1,382 @@
+# BeepMicro Design Document
+
+## Overview
+
+BeepMicro is an ultra-small JavaScript game library designed for size-limited competitions such as js13kGames.
+
+Unlike traditional engines, BeepMicro is built around a single idea:
+
+> Everything is data.
+
+Sprites, fonts, effects, animations and even music are lightweight data interpreted by a handful of tiny systems.
+
+The goal is not to compete with larger engines. Instead, it aims to produce distinctive vector-based games with minimal code.
+
+---
+
+# Design Goals
+
+* Extremely small footprint.
+* Minimal API.
+* Canvas 2D renderer.
+* Integer-based vector artwork.
+* No external dependencies.
+* Fast enough for arcade games.
+* Pleasant to use despite its size.
+* Every feature must justify its cost.
+
+---
+
+# Size and Module Policy
+
+BeepMicro is designed for js13k-style submissions. The relevant limit is the
+final ZIP containing the game code, HTML, CSS, and any assets — not source-file
+size and not gzip size. All size decisions must therefore be checked against a
+tailored, ZIP-compressed game build.
+
+## Source versus shipped code
+
+Source code should remain documented and understandable. JSDoc and explanatory
+comments are stripped by the build, so they have no shipped cost.
+
+Do not shorten local variable names merely for source-file appearance: the
+minifier already does this. Prefer structural savings instead:
+
+* exclude code a game does not use
+* split independently useful advanced behaviour into small optional modules
+* remove duplicated runtime paths where that reduces the final ZIP
+* choose compact data and simple algorithms only after measuring the result
+
+## Optional module rule
+
+A feature should be separate when a complete game can reasonably omit it.
+Examples include vector shattering, screenshots, online high-score hooks,
+vector fonts, and gamepad or touch support where those are not needed.
+
+The default module should provide the small common case. Expensive or specialised
+behaviour belongs in an additive module with a clear dependency on that common
+case. For example, base particles provide sparks and trails, while
+`particlesExplode` adds vector-asset shattering only for games that call it.
+
+Do not split features that are fundamental to nearly every included game unless
+measurement shows a real ZIP saving. Extra module wrappers and build complexity
+can cost more than the code they remove.
+
+## Build process
+
+The complete `all` bundle should include every official feature for convenient
+development. Submission builds should use the tailored game builder, which
+scans static `bm` API usage and includes only the necessary modules and their
+dependencies.
+
+When a feature is an optional method within a larger API, extend the builder's
+method detection as well. A game using `bm.Particles.explode()` must receive
+`particlesExplode`; a game using only `bm.Particles.add()` must not.
+
+Preserve an existing public API when moving code where practical. An optional
+module may supply the original method only when it is included, rather than
+forcing every game to pay for that method.
+
+## Change checklist
+
+Before accepting a feature or refactor:
+
+1. Confirm that it enables a real game or removes a real repeated cost.
+2. Decide whether it belongs in an existing common module or a new optional one.
+3. Update the module manifest and static game scanner when required.
+4. Add or update a focused cookbook example.
+5. Build the affected tailored game and measure the final ZIP size.
+6. Keep the change only when its gameplay value justifies its ZIP cost.
+
+---
+
+# Visual Style
+
+Everything is drawn using vector line art.
+
+Assets consist of one or more paths made from integer coordinates.
+
+The engine supports:
+
+* line rendering
+* variable line width
+* colour
+* scaling
+* rotation
+* transparency
+* additive blending
+* optional glow/bloom
+
+Sprites are intentionally stylised rather than realistic.
+
+The engine should naturally produce games reminiscent of:
+
+* Geometry Wars
+* Asteroids
+* Tempest
+* Vector arcade machines
+
+---
+
+# Assets
+
+Every asset uses the same underlying format.
+
+Examples include:
+
+* ships
+* enemies
+* bullets
+* particles
+* icons
+* UI
+* font glyphs
+
+Each asset contains:
+
+* vector paths
+* registration point
+* optional metadata
+
+There is no distinction between a sprite and a font character.
+
+---
+
+# Asset Editor
+
+A companion editor creates assets visually.
+
+Features include:
+
+* integer grid
+* point editing
+* multiple paths
+* origin editing
+* symmetry tools
+* rotate
+* scale
+* glow preview
+* byte count
+* export directly to JavaScript
+
+The editor should generate BeepMicro's native asset format rather than SVG.
+
+---
+
+# Fonts
+
+Fonts use the same vector format as every other asset.
+
+The renderer includes a compact built-in capitals font and uses it for all
+`Draw.text()` calls. There is no Canvas text fallback. Glyph widths are
+calculated when a font loads and may be overridden per glyph if required.
+
+Benefits include:
+
+* proportional fonts
+* arbitrary scaling
+* rotation
+* glow
+* animation
+* colour changes
+* particle effects
+
+No separate text renderer is required beyond positioning glyphs.
+
+---
+
+# Rendering
+
+The renderer provides only a small number of primitives:
+
+* draw asset
+* draw line
+* draw circle
+* draw text
+
+The logical game space defaults to 640 × 360. The renderer outputs at 2× that
+resolution by default, while drawing, collision, layout, and pointer
+coordinates remain in logical units. Games must use `bm.getWidth()` and
+`bm.getHeight()` (or `bm.Core.width` and `bm.Core.height`) rather than the
+physical `canvas.width` and `canvas.height` attributes.
+
+Glow should initially use inexpensive repeated rendering rather than expensive blur filters.
+
+---
+
+# Collision
+
+Collision is intentionally simple.
+
+Supported primitives:
+
+* box
+* circle
+* line
+* point
+
+Functions include:
+
+* box/box
+* circle/circle
+* line/line
+* line/circle
+* point/circle
+
+Most games should combine these primitives rather than requiring polygon collision.
+
+---
+
+# Objects
+
+BeepMicro does not include an entity system.
+
+A game object is simply a JavaScript object.
+
+Typical properties include:
+
+* x
+* y
+* angle
+* scale
+* asset
+
+Library functions operate on these objects but do not require inheritance or specific classes.
+
+---
+
+# Animation
+
+Animation is data driven.
+
+Support includes:
+
+* frame animation
+* rotation
+* scaling
+* colour
+* transparency
+
+Most visual movement is expected to come from procedural animation rather than large numbers of frames.
+
+---
+
+# Particles
+
+Particles reuse existing assets.
+
+Examples include:
+
+* sparks
+* debris
+* smoke
+* explosions
+
+Destroyed objects may emit copies of their own vector lines, creating dramatic effects with almost no additional artwork.
+
+---
+
+# Audio
+
+BeepMicro includes lightweight playback only.
+
+Music may be:
+
+* written by hand
+* exported from external tools
+* generated by BeepMini tools
+
+Playback should use compact string or array formats.
+
+The engine deliberately avoids including a music editor.
+
+---
+
+# Input
+
+Input is action based rather than device based.
+
+Typical actions:
+
+* left
+* right
+* up
+* down
+* fire
+* action
+
+Keyboard, gamepad and touch map onto the same actions.
+
+Games may bypass this system if required.
+
+---
+
+# Utility Functions
+
+Only commonly reused helpers should be included.
+
+Examples:
+
+* random
+* distance
+* angle
+* move
+* clamp
+* lerp
+* wrap
+
+Anything game-specific belongs in the game rather than the engine.
+
+---
+
+# Future Ideas
+
+These are intentionally excluded from version 1.
+
+* vector tilemaps
+* tilemap editor
+* camera system
+* physics engine
+* polygon collision
+* pathfinding
+* animation editor
+* networking
+* scripting
+
+These features should only be added if multiple games genuinely require them.
+
+---
+
+# First Test Game
+
+The engine should prove itself by building a complete arcade shooter.
+
+Required features:
+
+* player ship
+* enemies
+* bullets
+* collisions
+* score
+* vector font
+* particles
+* glow
+* explosions
+* sound
+* music
+
+If the engine can produce an enjoyable shooter while remaining extremely small, it has achieved its primary goal.
+
+---
+
+# Philosophy
+
+BeepMicro is intentionally constrained.
+
+It is not designed to build every type of game.
+
+Instead, it aims to make one style of game exceptionally well while remaining tiny enough to fit comfortably inside a js13k entry.
+
+Every additional feature must answer one question:
+
+**Does this make more games possible than it costs in bytes?**

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Glow Controls</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Glow controls</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p><label>Set glow <input id="glow-strength" type="range" min="0" max="3" step="0.1" value="1"></label> <button id="pulse" type="button">Pulse glow</button></p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** A compact cookbook example for sustained and temporary glow changes. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const strength = document.querySelector( '#glow-strength' );
+			const ship = bm.asset( [ [ [ 0, -35 ], [ 25, 28 ], [ 0, 15 ], [ -25, 28 ], [ 0, -35 ] ], [ [ -15, 8 ], [ 15, 8 ] ] ] );
+			let angle = 0;
+
+			bm.init( { canvas } );
+
+			/** Smoothly settle to the selected persistent bloom strength. */
+			strength.addEventListener( 'input', () => bm.setGlow( Number( strength.value ), 0.2 ) );
+
+			/** Make one bright rise-and-return pulse from the current amount. */
+			document.querySelector( '#pulse' ).addEventListener( 'click', () => bm.pulseGlow( 3, 0.7 ) );
+
+			/** Slowly rotate the vector shape to make its bloom easy to inspect. */
+			function update( deltaTime ) {
+				angle += deltaTime;
+			}
+
+			/** Draw a minimal bright test object over a dark background. */
+			function render() {
+				bm.Draw.clear();
+				bm.Draw.text( `GLOW ${Number( strength.value ).toFixed( 1 )}`, 320, 55, { align: 'center', size: 18, colour: '#77e8ff' } );
+				bm.Draw.asset( ship, 320, 190, { angle, scale: 2.5, colour: '#b8ff97', additive: true, width: 2 } );
+				bm.Draw.text( 'CLICK PULSE GLOW FOR A TEMPORARY BURST', 320, 320, { align: 'center', size: 14, colour: '#ffcf70' } );
+			}
+
+			bm.frame( update, render );
+		} )();
+	</script>
+</body>
+</html>
