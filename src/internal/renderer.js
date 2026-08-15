@@ -130,7 +130,13 @@
 	};
 
 
-	/** Return a safe non-negative glow multiplier. */
+	/**
+	 * Return a safe non-negative glow multiplier.
+	 *
+	 * @param {number} strength Requested glow strength
+	 * @returns {number} Safe glow strength
+	 * @private
+	 */
 	function normaliseGlowStrength( strength ) {
 
 		return Math.max( 0, Number( strength ) || 0 );
@@ -138,7 +144,13 @@
 	}
 
 
-	/** Return a safe opacity value without allowing invisible negative drawing. */
+	/**
+	 * Return a safe opacity value without allowing invisible negative drawing.
+	 *
+	 * @param {number} alpha Requested opacity
+	 * @returns {number} Opacity constrained from 0 to 1
+	 * @private
+	 */
 	function normaliseAlpha( alpha ) {
 
 		return bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
@@ -146,7 +158,13 @@
 	}
 
 
-	/** Interpolate an animation amount without a sharp start or end. */
+	/**
+	 * Interpolate an animation amount without a sharp start or end.
+	 *
+	 * @param {number} amount Linear animation progress
+	 * @returns {number} Smooth progress constrained from 0 to 1
+	 * @private
+	 */
 	function easeGlow( amount ) {
 
 		const value = bm.Util.clamp( amount, 0, 1 );
@@ -156,7 +174,15 @@
 	}
 
 
-	/** Interpolate two glow values without requiring the optional math module. */
+	/**
+	 * Interpolate two glow values without requiring the optional math module.
+	 *
+	 * @param {number} from Starting value
+	 * @param {number} to Ending value
+	 * @param {number} amount Interpolation progress
+	 * @returns {number} Interpolated value
+	 * @private
+	 */
 	function lerpGlow( from, to, amount ) {
 
 		return from + ( to - from ) * amount;
@@ -164,7 +190,13 @@
 	}
 
 
-	/** Advance a requested glow transition using real display-frame time. */
+	/**
+	 * Advance a requested glow transition using real display-frame time.
+	 *
+	 * @param {number} deltaTime Elapsed display-frame time in seconds
+	 * @returns {void}
+	 * @private
+	 */
 	function updateGlow( deltaTime ) {
 
 		if ( glowTransition ) {
@@ -197,7 +229,13 @@
 	}
 
 
-	/** Advance a requested global-opacity transition using display-frame time. */
+	/**
+	 * Advance a requested global-opacity transition using display-frame time.
+	 *
+	 * @param {number} deltaTime Elapsed display-frame time in seconds
+	 * @returns {void}
+	 * @private
+	 */
 	function updateAlpha( deltaTime ) {
 
 		if ( !alphaTransition ) return;
@@ -261,6 +299,32 @@
 		context.restore();
 
 	};
+
+
+	/**
+	 * Save and configure a context for drawing one crisp vector primitive.
+	 *
+	 * Keeping the common stroke state here makes assets, lines and circles behave
+	 * consistently. The caller must restore the context once its drawing is done.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target line-layer context
+	 * @param {Object} options Vector draw options
+	 * @param {string} [options.colour='#ffffff'] Stroke colour
+	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Stroke width in pixels
+	 * @param {number} [options.alpha=1] Opacity from 0 to 1
+	 * @param {boolean} [options.additive=false] Use lighter blend mode
+	 * @returns {void}
+	 * @private
+	 */
+	function prepareLineContext( context, options ) {
+
+		context.save();
+		context.strokeStyle = options.colour || '#ffffff';
+		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
+		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
+		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
+
+	}
 
 
 	/**
@@ -347,7 +411,14 @@
 	}
 
 
-	/** Return the unscaled advance width of one line of vector text. */
+	/**
+	 * Return the unscaled advance width of one line of vector text.
+	 *
+	 * @param {Object} font Font created by bm.Font.create()
+	 * @param {string} text Text line to measure
+	 * @returns {number} Width before the caller applies text scale
+	 * @private
+	 */
 	function vectorLineWidth( font, text ) {
 
 		let width = 0;

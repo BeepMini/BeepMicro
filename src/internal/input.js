@@ -189,7 +189,7 @@
 	);
 
 
-	/** Clear keyboard state when focus leaves the page, including native prompts. */
+	// Native prompts and switching applications can leave keys stuck down.
 	window.addEventListener( 'blur', bm.Input.clear );
 
 

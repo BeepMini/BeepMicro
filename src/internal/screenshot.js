@@ -43,17 +43,23 @@
 	};
 
 
-	/** Capture one screenshot when the configured key is pressed outside key-repeat. */
-	window.addEventListener(
-		'keydown',
-		event => {
+	/**
+	 * Capture one screenshot when the configured key is pressed outside key-repeat.
+	 *
+	 * @param {KeyboardEvent} event Browser keyboard event
+	 * @returns {void}
+	 * @private
+	 */
+	function handleScreenshotKey( event ) {
 
-			if ( event.code !== bm.CONFIG.SCREENSHOT_KEY || event.repeat ) return;
+		if ( event.code !== bm.CONFIG.SCREENSHOT_KEY || event.repeat ) return;
 
-			event.preventDefault();
-			bm.screenshot();
+		event.preventDefault();
+		bm.screenshot();
 
-		}
-	);
+	}
+
+
+	window.addEventListener( 'keydown', handleScreenshotKey );
 
 } )( bm );

@@ -57,7 +57,13 @@
 		};
 
 
-		/** Move the selection by one item, wrapping at either end. */
+		/**
+		 * Move the selection by one item, wrapping at either end.
+		 *
+		 * @param {number} direction Selection direction: -1 or 1
+		 * @returns {void}
+		 * @private
+		 */
 		function move( direction ) {
 
 			if ( !entries.length ) return;
@@ -67,7 +73,13 @@
 		}
 
 
-		/** Store a tapped item for the next update, keeping callbacks frame-safe. */
+		/**
+		 * Store a tapped item for the next update, keeping callbacks frame-safe.
+		 *
+		 * @param {PointerEvent} event Browser pointer event
+		 * @returns {void}
+		 * @private
+		 */
 		function handlePointer( event ) {
 
 			if ( !touchEnabled ) return;
@@ -88,13 +100,17 @@
 		}
 
 
-		/** Attach one pointer listener to the game canvas when touch is available. */
+		// One canvas listener is enough: inactive menus discard queued taps.
 		bm.Core.canvas?.addEventListener( 'pointerdown', handlePointer, { passive: false } );
 
 
 		return {
 
-			/** Move selection and run the selected item's callback when chosen. */
+			/**
+			 * Move selection and run the selected item's callback when chosen.
+			 *
+			 * @returns {void}
+			 */
 			update() {
 
 				if ( bm.Input.pressed( settings.upAction ) ) move( -1 );
@@ -159,7 +175,11 @@
 			},
 
 
-			/** Return the zero-based index of the active item. */
+			/**
+			 * Return the zero-based index of the active item.
+			 *
+			 * @returns {number} Zero-based active item index
+			 */
 			selected() {
 
 				return selected;
@@ -167,7 +187,12 @@
 			},
 
 
-			/** Choose an item by index, wrapping safely around the menu. */
+			/**
+			 * Choose an item by index, wrapping safely around the menu.
+			 *
+			 * @param {number} index Item index to select
+			 * @returns {void}
+			 */
 			setSelected( index ) {
 
 				if ( entries.length ) selected = ( index % entries.length + entries.length ) % entries.length;
@@ -175,7 +200,11 @@
 			},
 
 
-			/** Allow this menu to receive taps, useful when its scene becomes active. */
+			/**
+			 * Allow this menu to receive taps, useful when its scene becomes active.
+			 *
+			 * @returns {void}
+			 */
 			enableTouch() {
 
 				touchEnabled = true;
@@ -183,7 +212,11 @@
 			},
 
 
-			/** Ignore taps while another scene is active and discard any queued tap. */
+			/**
+			 * Ignore taps while another scene is active and discard any queued tap.
+			 *
+			 * @returns {void}
+			 */
 			disableTouch() {
 
 				touchEnabled = false;
