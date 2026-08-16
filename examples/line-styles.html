@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Line Styles</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Line styles</h1>
+		<canvas id="game" width="640" height="420"></canvas>
+		<p>Use the fixed <code>dashed</code> and <code>dotted</code> presets for arcade-style outlines.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates the fixed line styles on each supported vector primitive. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const diamond = bm.asset( [ [ [ 0, -28 ], [ 28, 0 ], [ 0, 28 ], [ -28, 0 ], [ 0, -28 ] ] ] );
+			let time = 0;
+
+			bm.init( { canvas } );
+
+
+		/** Advance the scaled asset to confirm dash lengths stay screen-sized. */
+		function update( deltaTime ) {
+
+			time += deltaTime;
+
+		}
+
+
+		/** Draw the three fixed outline styles without exposing per-style settings. */
+		function render() {
+
+			bm.Draw.clear();
+			bm.Draw.text( 'SOLID', 120, 55, { align: 'center', size: 16, colour: '#77e8ff' } );
+			bm.Draw.text( 'DASHED', 320, 55, { align: 'center', size: 16, colour: '#ffcf70' } );
+			bm.Draw.text( 'DOTTED', 520, 55, { align: 'center', size: 16, colour: '#b8ff97' } );
+
+			bm.Draw.line( 45, 95, 195, 95, { colour: '#77e8ff', width: 2 } );
+			bm.Draw.line( 245, 95, 395, 95, { colour: '#ffcf70', width: 2, style: 'dashed' } );
+			bm.Draw.line( 445, 95, 595, 95, { colour: '#b8ff97', width: 2, style: 'dotted' } );
+
+			bm.Draw.circle( 120, 190, 44, { colour: '#77e8ff', width: 2 } );
+			bm.Draw.circle( 320, 190, 44, { colour: '#ffcf70', width: 2, style: 'dashed' } );
+			bm.Draw.circle( 520, 190, 44, { colour: '#b8ff97', width: 2, style: 'dotted' } );
+
+			bm.Draw.asset( diamond, 320, 292, {
+				angle: time,
+				scale: 1.8 + Math.sin( time * 2 ) * .5,
+				colour: '#ff7696',
+				style: 'dashed',
+				width: 2,
+			} );
+
+			bm.Draw.text( 'LINE WIDTHS: 1PX   2PX   4PX', 320, 358, {
+				align: 'center',
+				size: 14,
+				colour: '#bf9cff',
+			} );
+			bm.Draw.line( 110, 390, 230, 390, { colour: '#bf9cff', width: 1, style: 'dotted' } );
+			bm.Draw.line( 260, 390, 380, 390, { colour: '#bf9cff', width: 2, style: 'dotted' } );
+			bm.Draw.line( 410, 390, 530, 390, { colour: '#bf9cff', width: 4, style: 'dotted' } );
+
+		}
+
+
+		bm.frame( update, render );
+	} )();
+	</script>
+</body>
+</html>

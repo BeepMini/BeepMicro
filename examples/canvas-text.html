@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Browser Canvas Text</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Browser canvas text</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p>Canvas text uses a browser font, avoiding vector glyph data in a tailored build.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates system-font text alongside normal BeepMicro vector artwork. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			let time = 0;
+
+			bm.init( { canvas } );
+
+
+		/** Advance a small animation so the text can be viewed with the glow layer. */
+		function update( deltaTime ) {
+
+			time += deltaTime;
+
+		}
+
+
+		/** Draw browser text with the same colour, alpha, and blend options as assets. */
+		function render() {
+
+			bm.Draw.clear();
+			bm.Draw.canvasText( 'bold 30px monospace', 'SYSTEM FONT', 320, 105, {
+				align: 'center',
+				colour: '#77e8ff',
+				additive: true,
+			} );
+			bm.Draw.canvasText( '18px sans-serif', 'NO VECTOR FONT DATA REQUIRED', 320, 160, {
+				align: 'center',
+				colour: '#b8ff97',
+			} );
+			bm.Draw.canvasText( 'italic 16px serif', 'MEASURE ME', 320, 245, {
+				align: 'center',
+				colour: '#ffcf70',
+				alpha: .7 + Math.sin( time * 2 ) * .3,
+			} );
+			bm.Draw.line( 220, 257, 420, 257, { colour: '#ffcf70', alpha: .45 } );
+
+		}
+
+
+		bm.frame( update, render );
+	} )();
+	</script>
+</body>
+</html>

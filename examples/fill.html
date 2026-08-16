@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Filled Shapes</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+
+<body>
+	<main>
+		<h1>Filled shapes</h1>
+		<canvas id="game" width="640" height="420"></canvas>
+		<p>Use <code>fill</code> to add a colour behind a closed vector outline.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates solid interiors on circles and explicitly closed vector paths. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const triangle = bm.Shapes.polygon( 3, 34 );
+			const square = bm.Shapes.square( 58 );
+			// Any path may use its own vertices. Repeating the first point closes it.
+			const irregularPolygon = bm.asset( [ [
+				[ -40, -12 ], [ -13, -38 ], [ 39, -20 ], [ 26, 31 ], [ -25, 39 ], [ -40, -12 ],
+			] ] );
+			const openLine = bm.asset( [ [ [ -35, 20 ], [ 0, -26 ], [ 35, 20 ] ] ] );
+			let time = 0;
+
+			bm.init( { canvas } );
+
+
+			/** Advance the gentle rotations used to show that fills follow each asset. */
+			function update( deltaTime ) {
+
+				time += deltaTime;
+
+			}
+
+
+			/** Draw three filled shapes and one intentionally unfilled open vector path. */
+			function render() {
+
+				bm.Draw.clear();
+				bm.Draw.text( 'CLOSED PATHS CAN HAVE A FILL', 320, 45, {
+					align: 'center',
+					size: 16,
+					colour: '#77e8ff',
+				} );
+
+				bm.Draw.asset( triangle, 140, 170, {
+					angle: time,
+					colour: '#77e8ff',
+					fill: '#253f59',
+					width: 2,
+				} );
+				bm.Draw.circle( 320, 170, 42, {
+					colour: '#ffcf70',
+					fill: '#563d18',
+					width: 2,
+				} );
+				bm.Draw.asset( square, 500, 170, {
+					angle: -time * .7,
+					colour: '#ff7696',
+					fill: '#571d3a',
+					width: 2,
+				} );
+
+				bm.Draw.text( 'ARBITRARY CLOSED POLYGON', 150, 270, {
+					align: 'center',
+					size: 14,
+					colour: '#bf9cff',
+				} );
+				bm.Draw.asset( irregularPolygon, 150, 330, {
+					angle: time * .4,
+					colour: '#bf9cff',
+					fill: '#39245e',
+					width: 2,
+				} );
+
+				bm.Draw.text( 'OPEN PATHS STAY UNFILLED', 465, 270, {
+					align: 'center',
+					size: 14,
+					colour: '#b8ff97',
+				} );
+				bm.Draw.asset( openLine, 465, 330, {
+					colour: '#b8ff97',
+					fill: '#264d29',
+					width: 2,
+				} );
+
+			}
+
+
+			bm.frame( update, render );
+		} )();
+	</script>
+</body>
+
+</html>
