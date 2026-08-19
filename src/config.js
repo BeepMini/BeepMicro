@@ -24,6 +24,12 @@
 		GLOW_BLURS: [ 3, 9, 18 ],
 		/** Opacity of the glow layers before GLOW_STRENGTH is applied. */
 		GLOW_ALPHA: 0.6,
+		/** Text backend used by Draw.text(): 'vector' or 'canvas'. */
+		TEXT_RENDERER: 'vector',
+		/** Browser font used when TEXT_RENDERER is set to 'canvas'. */
+		TEXT_FONT: '16px monospace',
+		/** Extra logical pixels outside the canvas allowed before vector culling. */
+		CULL_BUFFER: 32,
 		/** Fixed number of game updates run each second. */
 		UPDATE_RATE: 60,
 		/** Maximum fixed updates processed after one slow display frame. */
