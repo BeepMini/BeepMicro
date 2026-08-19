@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Off-screen Culling</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Off-screen culling</h1>
+		<canvas id="game" width="640" height="260"></canvas>
+		<p>Shapes beyond the canvas and its small safety buffer are skipped automatically.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Shows partial edge shapes while completely off-screen assets are culled. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const positions = [ -100, -30, 100, 220, 320, 420, 540, 670, 740 ];
+			const circle = bm.Shapes.polygon( 16, 26 );
+
+			bm.init( { canvas } );
+
+
+		/** Draw requests include off-screen assets; the renderer rejects them cheaply. */
+		function render() {
+
+			bm.Draw.clear();
+			bm.Draw.text( 'THE EDGE SHAPES REMAIN; THE FAR ONES ARE CULLED', 320, 45, {
+				align: 'center',
+				size: 14,
+				colour: '#77e8ff',
+			} );
+			bm.Draw.line( 0, 158, 640, 158, { colour: '#314465', width: 1 } );
+
+			for ( const x of positions ) {
+				bm.Draw.asset( circle, x, 158, { colour: '#b8ff97', width: 2 } );
+			}
+
+			bm.Draw.text( 'CULL BUFFER: 32 LOGICAL PIXELS', 320, 230, {
+				align: 'center',
+				size: 13,
+				colour: '#ffcf70',
+			} );
+
+		}
+
+
+		bm.frame( () => { }, render );
+	} )();
+	</script>
+</body>
+</html>
