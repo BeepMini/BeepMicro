@@ -18,6 +18,8 @@
 			const canvas = document.querySelector( '#game' );
 			let time = 0;
 
+			// Generic Draw.text() now selects the small browser-text backend.
+			bm.CONFIG.TEXT_RENDERER = 'canvas';
 			bm.init( { canvas } );
 
 
@@ -33,16 +35,19 @@
 		function render() {
 
 			bm.Draw.clear();
-			bm.Draw.canvasText( 'bold 30px monospace', 'SYSTEM FONT', 320, 105, {
+			bm.Draw.text( 'SYSTEM FONT', 320, 105, {
+				font: 'bold 30px monospace',
 				align: 'center',
 				colour: '#77e8ff',
 				additive: true,
 			} );
-			bm.Draw.canvasText( '18px sans-serif', 'NO VECTOR FONT DATA REQUIRED', 320, 160, {
+			bm.Draw.text( 'NO VECTOR FONT DATA REQUIRED', 320, 160, {
+				font: '18px sans-serif',
 				align: 'center',
 				colour: '#b8ff97',
 			} );
-			bm.Draw.canvasText( 'italic 16px serif', 'MEASURE ME', 320, 245, {
+			bm.Draw.text( 'MEASURE ME', 320, 245, {
+				font: 'italic 16px serif',
 				align: 'center',
 				colour: '#ffcf70',
 				alpha: .7 + Math.sin( time * 2 ) * .3,

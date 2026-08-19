@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Vector Text</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Vector text</h1>
+		<canvas id="game" width="640" height="300"></canvas>
+		<p>The shared text API uses BeepMicro's built-in vector font when configured for vector text.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates the generic text API with BeepMicro's vector-text backend. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const hexagon = bm.Shapes.polygon( 6, 30 );
+			let time = 0;
+
+			bm.CONFIG.TEXT_RENDERER = 'vector';
+			bm.init( { canvas } );
+
+
+		/** Advance a gentle rotation for the ordinary vector asset in the scene. */
+		function update( deltaTime ) {
+
+			time += deltaTime;
+
+		}
+
+
+		/** Draw generic text with the vector-only effects unavailable to Canvas text. */
+		function render() {
+
+			bm.Draw.clear();
+			bm.Draw.text( 'VECTOR TEXT', 320, 70, {
+				align: 'center',
+				size: 30,
+				colour: '#77e8ff',
+				additive: true,
+			} );
+			bm.Draw.text( 'SAME DRAW.TEXT() API', 320, 135, {
+				align: 'center',
+				size: 16,
+				colour: '#b8ff97',
+			} );
+			bm.Draw.text( 'SCALES, GLOWS, AND USES VECTOR STROKES', 320, 185, {
+				align: 'center',
+				size: 12,
+				colour: '#ffcf70',
+			} );
+			bm.Draw.asset( hexagon, 320, 248, {
+				angle: time,
+				colour: '#ff7696',
+				width: 2,
+			} );
+
+		}
+
+
+		bm.frame( update, render );
+	} )();
+	</script>
+</body>
+</html>

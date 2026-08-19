@@ -1,9 +1,0 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Vector Fonts</title><link rel="stylesheet" href="example.css"></head>
-<body><main><h1>Vector fonts</h1><canvas id="game" width="640" height="240"></canvas><p>Glyphs are ordinary vector assets, shown here with glow and rotation.</p></main>
-<script src="../dist/beepmicro.js"></script><script>
-/** A font maps characters to native BeepMicro assets. */
-bm.init( { canvas: document.querySelector( '#game' ) } );
-const letterB = bm.asset( [ [ [ 0, -10 ], [ 0, 10 ] ], [ [ 0, -10 ], [ 7, -8 ], [ 7, -2 ], [ 0, 0 ] ], [ [ 0, 0 ], [ 7, 2 ], [ 7, 8 ], [ 0, 10 ] ] ] ); const letterM = bm.asset( [ [ [ 0, 10 ], [ 0, -10 ], [ 5, -2 ], [ 10, -10 ], [ 10, 10 ] ] ] ); const letterO = bm.asset( [ [ [ 2, -10 ], [ 8, -10 ], [ 11, -6 ], [ 11, 6 ], [ 8, 10 ], [ 2, 10 ], [ -1, 6 ], [ -1, -6 ], [ 2, -10 ] ] ] ); const font = bm.Font.create( { B: letterB, M: letterM, O: letterO } ); let time = 0;
-bm.frame( dt => time += dt, () => { bm.Draw.clear(); bm.Draw.vectorText( font, 'BM', 220, 120, { scale: 6, angle: Math.sin( time ) * .08, colour: '#77e8ff', glow: 8, additive: true, width: 1.2 } ); bm.Draw.asset( letterO, 450, 120, { scale: 6, angle: time, colour: '#ff7696', glow: 8, additive: true } ); } );
-</script></body></html>
