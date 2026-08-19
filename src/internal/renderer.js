@@ -328,6 +328,56 @@
 
 
 	/**
+	 * Return whether a logical rectangular area overlaps the visible canvas.
+	 *
+	 * A small configurable margin avoids popping when fast objects approach an
+	 * edge, while making off-screen draw calls nearly free.
+	 *
+	 * @param {number} left Left edge in logical coordinates
+	 * @param {number} top Top edge in logical coordinates
+	 * @param {number} right Right edge in logical coordinates
+	 * @param {number} bottom Bottom edge in logical coordinates
+	 * @returns {boolean} True when the area should be drawn
+	 * @private
+	 */
+	function isVisible( left, top, right, bottom ) {
+
+		const buffer = bm.CONFIG.CULL_BUFFER;
+
+		return right >= -buffer && bottom >= -buffer
+			&& left <= bm.Core.width + buffer && top <= bm.Core.height + buffer;
+
+	}
+
+
+	/**
+	 * Provide optional renderer modules with the private crisp-line context.
+	 *
+	 * The leading underscore marks these helpers as internal build-module glue,
+	 * rather than stable game-facing APIs.
+	 *
+	 * @returns {CanvasRenderingContext2D} Active line-layer context
+	 * @private
+	 */
+	bm.Draw._getLineContext = function() {
+
+		return ensureLineLayer();
+
+	};
+
+
+	/**
+	 * Apply the standard vector colour, alpha and blend settings to a context.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target line-layer context
+	 * @param {Object} options Standard draw options
+	 * @returns {void}
+	 * @private
+	 */
+	bm.Draw._prepareLineContext = prepareLineContext;
+
+
+	/**
 	 * Draw a native vector asset.
 	 *
 	 * @param {Object} asset Asset created by bm.asset()
@@ -339,29 +389,30 @@
 	 * @param {string} [options.colour='#ffffff'] Stroke colour
 	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Screen-pixel stroke width
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
+	 * @param {string} [options.fill] Fill colour for closed paths
 	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
 	 * @returns {void}
 	 */
 	bm.Draw.asset = function( asset, x, y, options = {} ) {
 
-		const context = ensureLineLayer();
 		const scale = options.scale || 1;
-		const strokeWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
+		// Hand-authored asset objects without the cached radius stay drawable.
+		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale );
 
-		context.save();
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius ) ) return;
+
+		const context = ensureLineLayer();
+
+		prepareLineContext( context, options );
 		context.translate( x, y );
 		context.rotate( options.angle || 0 );
 		context.scale( scale, scale );
 		context.translate( -asset.originX, -asset.originY );
 
-		context.strokeStyle = options.colour || '#ffffff';
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
-		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
-
 		// Canvas scales line width with coordinates. Divide to keep pixel width fixed.
-		context.lineWidth = strokeWidth / Math.abs( scale );
+		context.lineWidth /= Math.abs( scale );
 
-		strokePaths( context, asset.paths );
+		strokePaths( context, asset.paths, options.fill );
 
 		context.restore();
 
@@ -369,14 +420,15 @@
 
 
 	/**
-	 * Stroke all valid paths using the supplied current canvas state.
+	 * Draw all valid paths using the supplied current canvas state.
 	 *
 	 * @param {CanvasRenderingContext2D} context Target context
 	 * @param {number[][][]} paths Vector paths
+	 * @param {string} [fill] Optional fill colour for explicitly closed paths
 	 * @returns {void}
 	 * @private
 	 */
-	function strokePaths( context, paths ) {
+	function strokePaths( context, paths, fill ) {
 
 		for ( const path of paths ) {
 
@@ -392,7 +444,7 @@
 
 				context.beginPath();
 				context.arc( path[ 0 ][ 0 ], path[ 0 ][ 1 ], dotWidth * 0.75, 0, Math.PI * 2 );
-				context.fillStyle = context.strokeStyle;
+				context.fillStyle = fill || context.strokeStyle;
 				context.fill();
 				continue;
 			}
@@ -404,118 +456,22 @@
 				context.lineTo( path[ index ][ 0 ], path[ index ][ 1 ] );
 			}
 
+			const firstPoint = path[ 0 ];
+			const lastPoint = path[ path.length - 1 ];
+			const isClosed = Math.abs( firstPoint[ 0 ] - lastPoint[ 0 ] ) < .0001
+				&& Math.abs( firstPoint[ 1 ] - lastPoint[ 1 ] ) < .0001;
+
+			// Only explicitly closed paths receive a fill, so line artwork stays open.
+			if ( fill && isClosed ) {
+				context.fillStyle = fill;
+				context.fill();
+			}
+
 			context.stroke();
 
 		}
 
 	}
-
-
-	/**
-	 * Return the unscaled advance width of one line of vector text.
-	 *
-	 * @param {Object} font Font created by bm.Font.create()
-	 * @param {string} text Text line to measure
-	 * @returns {number} Width before the caller applies text scale
-	 * @private
-	 */
-	function vectorLineWidth( font, text ) {
-
-		let width = 0;
-
-		for ( const character of text ) {
-			const glyph = font.glyphs[ character ];
-
-			width += glyph?.advance ?? font.advance;
-		}
-
-		return width;
-
-	}
-
-
-	/**
-	 * Measure the widest line of text using the built-in vector font.
-	 *
-	 * This is useful for UI decorations such as menu cursors, which should sit
-	 * beside centred text rather than becoming part of the centred text itself.
-	 *
-	 * @param {string} text Text to measure
-	 * @param {Object} [options={}] Text options, including `size` or `scale`
-	 * @returns {number} Width of the widest line in screen pixels
-	 */
-	bm.Draw.textWidth = function( text, options = {} ) {
-
-		const font = bm.Font.default;
-		const scale = options.scale ?? ( options.size || 16 ) / font.height;
-		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
-
-		return Math.max( ...lines.map( line => vectorLineWidth( font, line ) * scale ) );
-
-	};
-
-
-	/**
-	 * Draw text using ordinary vector glyph assets.
-	 *
-	 * @param {Object} font Font created by bm.Font.create()
-	 * @param {string} text Text to draw
-	 * @param {number} x Baseline start horizontal coordinate
-	 * @param {number} y Baseline start vertical coordinate
-	 * @param {Object} [options={}] Vector draw options
-	 * @returns {number} Width of the widest rendered line
-	 */
-	bm.Draw.vectorText = function( font, text, x, y, options = {} ) {
-
-		const scale = options.scale ?? 1;
-		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
-		const align = options.align || 'left';
-		let widest = 0;
-
-		for ( let lineIndex = 0; lineIndex < lines.length; lineIndex++ ) {
-			const line = lines[ lineIndex ];
-			const width = vectorLineWidth( font, line ) * scale;
-			let cursorX = x;
-
-			if ( align === 'center' ) cursorX -= width / 2;
-			if ( align === 'right' ) cursorX -= width;
-
-			for ( const character of line ) {
-				const glyph = font.glyphs[ character ];
-
-				if ( glyph ) bm.Draw.asset( glyph, cursorX, y + lineIndex * font.lineHeight * scale, options );
-
-				cursorX += ( glyph?.advance ?? font.advance ) * scale;
-			}
-
-			widest = Math.max( widest, width );
-		}
-
-		return widest;
-
-	};
-
-
-	/**
-	 * Draw built-in vector text into the glowing vector layer.
-	 *
-	 * The existing `size` and `align` options remain supported so every current
-	 * game automatically adopts the native font without changing its UI code.
-	 *
-	 * @param {string} text Text to draw
-	 * @param {number} x Horizontal position
-	 * @param {number} y Vertical centre position
-	 * @param {Object} [options={}] Text options
-	 * @returns {number} Width of the widest rendered line
-	 */
-	bm.Draw.text = function( text, x, y, options = {} ) {
-
-		const font = bm.Font.default;
-		const scale = options.scale ?? ( options.size || 16 ) / font.height;
-
-		return bm.Draw.vectorText( font, text, x, y + font.height * scale / 2, { ...options, scale } );
-
-	};
 
 
 	/**
@@ -530,12 +486,11 @@
 	 */
 	bm.Draw.line = function( x1, y1, x2, y2, options = {} ) {
 
+		if ( !isVisible( Math.min( x1, x2 ), Math.min( y1, y2 ), Math.max( x1, x2 ), Math.max( y1, y2 ) ) ) return;
+
 		const context = ensureLineLayer();
 
-		context.save();
-		context.strokeStyle = options.colour || '#ffffff';
-		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
+		prepareLineContext( context, options );
 		context.beginPath();
 		context.moveTo( x1, y1 );
 		context.lineTo( x2, y2 );
@@ -552,18 +507,24 @@
 	 * @param {number} y Circle centre vertical position
 	 * @param {number} radius Circle radius
 	 * @param {Object} [options={}] Stroke options
+	 * @param {string} [options.fill] Interior fill colour
 	 * @returns {void}
 	 */
 	bm.Draw.circle = function( x, y, radius, options = {} ) {
 
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius ) ) return;
+
 		const context = ensureLineLayer();
 
-		context.save();
-		context.strokeStyle = options.colour || '#ffffff';
-		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
+		prepareLineContext( context, options );
 		context.beginPath();
 		context.arc( x, y, radius, 0, Math.PI * 2 );
+
+		if ( options.fill ) {
+			context.fillStyle = options.fill;
+			context.fill();
+		}
+
 		context.stroke();
 		context.restore();
 

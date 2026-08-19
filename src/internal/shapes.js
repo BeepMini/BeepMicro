@@ -85,11 +85,15 @@
 		const points = [];
 		const count = Math.max( 3, Math.floor( sides ) || 3 );
 
-		for ( let index = 0; index <= count; index++ ) {
+		for ( let index = 0; index < count; index++ ) {
 			const pointAngle = angle + index / count * Math.PI * 2;
 
 			points.push( [ Math.cos( pointAngle ) * radius, Math.sin( pointAngle ) * radius ] );
 		}
+
+		// Reuse the original values rather than recalculating at 2π. That avoids a
+		// microscopic floating-point gap, which can otherwise show in thin outlines.
+		points.push( [ ...points[ 0 ] ] );
 
 		return bm.asset( [ points ] );
 
