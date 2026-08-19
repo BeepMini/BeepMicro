@@ -2,7 +2,13 @@
 
 `vector-editor.html` is a standalone authoring tool for BeepMicro's native vector assets.
 
-It supports a complete switchable glyph collection, integer-grid point editing, multiple paths, custom registration points (including a 0,0 baseline preset for fonts), mirroring, zoom, a glowing preview, byte counts, glyph naming, local browser saves, safe JSON glyph-array import, and one complete font export. The grid starts at a compact 16×16 cells, but each asset can use any size from 2×2 through 64×64. Open it through the local web server used for the project.
+It supports a complete switchable glyph collection, integer-grid point editing,
+multiple paths, custom registration points (including a `0,0` baseline preset
+for fonts), mirroring, zoom, a glowing preview, byte counts, glyph naming,
+local browser saves, safe JSON glyph-array import, and one complete font
+export. The grid starts at a compact 16×16 cells, but each asset can use any
+size from 2×2 through 64×64. Open it through the local web server used for the
+project.
 
 Glyphs at the default `0,0` origin omit origin data from exports. Only custom origins are stored.
 
