@@ -265,21 +265,16 @@
 
 
 	/**
-	 * Draw one line using a supplied vector font when available.
+	 * Draw one line using the configured generic text renderer.
 	 *
 	 * @param {string} text Text to draw
 	 * @param {number} x Horizontal position
-	 * @param {number} y Vertical baseline
+	 * @param {number} y Vertical centre
 	 * @param {Object} options Display options
 	 * @returns {void}
 	 * @private
 	 */
 	function drawText( text, x, y, options ) {
-
-		if ( options.font && bm.Draw.vectorText ) {
-			bm.Draw.vectorText( options.font, text, x, y, options );
-			return;
-		}
 
 		bm.Draw.text( text, x, y, options );
 
