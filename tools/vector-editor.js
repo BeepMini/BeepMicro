@@ -299,8 +299,10 @@
 		}
 	}
 
+
 	/** Draw a scaled, glowing rendition of the current asset without the editor UI. */
 	function renderPreview() {
+
 		const ctx = previewContext;
 		const scale = Number( previewScale.value );
 		ctx.clearRect( 0, 0, previewCanvas.width, previewCanvas.height );
@@ -311,25 +313,43 @@
 		ctx.translate( -glyph().origin.x * scale, -glyph().origin.y * scale );
 		ctx.strokeStyle = '#72e6ff';
 		ctx.lineWidth = 1.5;
-		if ( previewGlow.checked ) { ctx.shadowColor = '#72e6ff'; ctx.shadowBlur = 14; }
+		if ( previewGlow.checked ) {
+			ctx.shadowColor = '#72e6ff';
+			ctx.shadowBlur = 14;
+		}
 		for ( const path of glyph().paths ) {
 			if ( path.length < 2 ) continue;
 			ctx.beginPath();
 			ctx.moveTo( path[ 0 ][ 0 ] * scale, path[ 0 ][ 1 ] * scale );
-			for ( let index = 1; index < path.length; index++ ) ctx.lineTo( path[ index ][ 0 ] * scale, path[ index ][ 1 ] * scale );
+			for ( let index = 1; index < path.length; index++ ) {
+				ctx.lineTo( path[ index ][ 0 ] * scale, path[ index ][ 1 ] * scale );
+			}
 			ctx.stroke();
 		}
 		ctx.restore();
 	}
 
+
 	/** Build direct-to-engine JavaScript and update its byte estimate. */
 	function updateExport() {
-		const output = `/** Paste this complete module into src/internal/font-data.js, then rebuild. */\n( function( bm ) {\n\n\tconst glyphs = ${JSON.stringify( projectData(), null, '\t' )};\n\n\tbm.Font.default = bm.Font.create( glyphs, 3, 6, true );\n\n} )( bm );`;
+
+		const glyphs = JSON.stringify( projectData(), null, '\t' );
+		const output = [
+			'/** Paste this complete module into src/internal/font-data.js, then rebuild. */',
+			'( function( bm ) {',
+			'',
+			`\tconst glyphs = ${glyphs};`,
+			'',
+			'\tbm.Font.default = bm.Font.create( glyphs, 3, 6, true );',
+			'',
+			'} )( bm );',
+		].join( '\n' );
 		exportData.value = output;
 		byteCount.textContent = `${new TextEncoder().encode( output ).length} bytes`;
 		assetName.value = glyph().name;
 		glyphAdvance.value = glyph().advance;
 	}
+
 
 	/** Render every editor surface after a change. */
 	function render() {
@@ -341,6 +361,7 @@
 		saveProject();
 	}
 
+
 	/** Keep the path list in sync with the active path. */
 	function renderPathList() {
 		pathList.replaceChildren();
@@ -349,10 +370,18 @@
 			button.type = 'button';
 			button.textContent = `Path ${index + 1} · ${path.length} points`;
 			button.classList.toggle( 'active', index === glyph().pathIndex );
-			button.addEventListener( 'click', () => { glyph().pathIndex = index; state.selectedPoint = null; render(); } );
+			button.addEventListener(
+				'click',
+				() => {
+					glyph().pathIndex = index;
+					state.selectedPoint = null;
+					render();
+				}
+			);
 			pathList.append( button );
 		} );
 	}
+
 
 	/** Render the clickable glyph collection, including each glyph's name. */
 	function renderGlyphList() {
@@ -362,49 +391,292 @@
 			button.type = 'button';
 			button.textContent = item.name || 'Unnamed glyph';
 			button.classList.toggle( 'active', index === state.glyphIndex );
-			button.addEventListener( 'click', () => { state.glyphIndex = index; state.selectedPoint = null; render(); } );
+			button.addEventListener(
+				'click',
+				() => {
+					state.glyphIndex = index;
+					state.selectedPoint = null;
+					render();
+				}
+			);
 			glyphList.append( button );
 		} );
 	}
 
-	editorCanvas.addEventListener( 'pointerdown', event => {
-		const point = canvasPosition( event, editorCanvas );
-		const gridPoint = toGrid( point );
-		if ( state.mode === 'origin' ) { glyph().origin = { x: gridPoint[ 0 ], y: gridPoint[ 1 ] }; render(); return; }
-		const found = findPoint( point );
-		if ( found ) { glyph().pathIndex = found.pathIndex; state.selectedPoint = found; state.dragging = true; editorCanvas.setPointerCapture( event.pointerId ); }
-		else { glyph().paths[ glyph().pathIndex ].push( gridPoint ); state.selectedPoint = { pathIndex: glyph().pathIndex, pointIndex: glyph().paths[ glyph().pathIndex ].length - 1 }; }
+	/** Add or select an editor point when the user presses the editor canvas. */
+	editorCanvas.addEventListener(
+		'pointerdown',
+		event => {
+			const point = canvasPosition( event, editorCanvas );
+			const gridPoint = toGrid( point );
+
+			if ( state.mode === 'origin' ) {
+				glyph().origin = { x: gridPoint[ 0 ], y: gridPoint[ 1 ] };
+				render();
+				return;
+			}
+
+			const found = findPoint( point );
+
+			if ( found ) {
+				glyph().pathIndex = found.pathIndex;
+				state.selectedPoint = found;
+				state.dragging = true;
+				editorCanvas.setPointerCapture( event.pointerId );
+			} else {
+				const path = glyph().paths[ glyph().pathIndex ];
+
+				path.push( gridPoint );
+				state.selectedPoint = { pathIndex: glyph().pathIndex, pointIndex: path.length - 1 };
+			}
+
+			render();
+		}
+	);
+
+
+	/** Move the selected point while it is being dragged across the editor canvas. */
+	editorCanvas.addEventListener(
+		'pointermove',
+		event => {
+			if ( !state.dragging || !state.selectedPoint ) return;
+
+			glyph().paths[ state.selectedPoint.pathIndex ][ state.selectedPoint.pointIndex ] = toGrid(
+				canvasPosition( event, editorCanvas )
+			);
+			render();
+		}
+	);
+
+
+	/** End a point drag when the active pointer is released. */
+	editorCanvas.addEventListener(
+		'pointerup',
+		() => {
+			state.dragging = false;
+		}
+	);
+
+
+	/** Remove a point from the current glyph with the editor's context action. */
+	editorCanvas.addEventListener(
+		'contextmenu',
+		event => {
+			event.preventDefault();
+
+			const found = findPoint( canvasPosition( event, editorCanvas ) );
+
+			if ( !found ) return;
+
+			glyph().paths[ found.pathIndex ].splice( found.pointIndex, 1 );
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+	/** Switch between point editing and origin placement modes. */
+	document.querySelectorAll( '[data-mode]' ).forEach(
+		button => button.addEventListener(
+			'click',
+			() => {
+				state.mode = button.dataset.mode;
+				document.querySelectorAll( '[data-mode]' ).forEach(
+					item => item.classList.toggle( 'active', item === button )
+				);
+			}
+		)
+	);
+
+
+	/** Remove the selected point, when one is active. */
+	document.querySelector( '#delete-point' ).addEventListener(
+		'click',
+		() => {
+			if ( !state.selectedPoint ) return;
+
+			glyph().paths[ state.selectedPoint.pathIndex ].splice( state.selectedPoint.pointIndex, 1 );
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Add an empty path to the active glyph. */
+	document.querySelector( '#add-path' ).addEventListener(
+		'click',
+		() => {
+			glyph().paths.push( [] );
+			glyph().pathIndex = glyph().paths.length - 1;
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Delete the active path when another path remains. */
+	document.querySelector( '#delete-path' ).addEventListener(
+		'click',
+		() => {
+			if ( glyph().paths.length <= 1 ) return;
+
+			glyph().paths.splice( glyph().pathIndex, 1 );
+			glyph().pathIndex = Math.max( 0, glyph().pathIndex - 1 );
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Mirror the active path horizontally and select the newly created copy. */
+	document.querySelector( '#mirror-path' ).addEventListener(
+		'click',
+		() => {
+			const path = glyph().paths[ glyph().pathIndex ];
+
+			glyph().paths.push( path.map( point => [ -point[ 0 ], point[ 1 ] ] ) );
+			glyph().pathIndex = glyph().paths.length - 1;
+			render();
+		}
+	);
+
+
+	/** Set the active glyph's origin using one of the editor presets. */
+	document.querySelectorAll( '[data-origin]' ).forEach(
+		button => button.addEventListener(
+			'click',
+			() => {
+				if ( button.dataset.origin === 'zero' ) {
+					glyph().origin = { x: 0, y: 0 };
+					render();
+					return;
+				}
+
+				const points = glyph().paths.flat();
+
+				if ( !points.length ) return;
+
+				const xs = points.map( point => point[ 0 ] );
+				const ys = points.map( point => point[ 1 ] );
+
+				glyph().origin.x = Math.round( ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2 );
+				glyph().origin.y = button.dataset.origin === 'top'
+					? Math.min( ...ys )
+					: button.dataset.origin === 'bottom'
+						? Math.max( ...ys )
+						: Math.round( ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2 );
+				render();
+			}
+		)
+	);
+
+
+	/** Copy the complete font-data module to the browser clipboard. */
+	document.querySelector( '#copy-export' ).addEventListener(
+		'click',
+		async () => {
+			await navigator.clipboard.writeText( exportData.value );
+		}
+	);
+
+
+	/** Forget the locally stored editor project without touching the open one. */
+	document.querySelector( '#clear-saved' ).addEventListener(
+		'click',
+		() => {
+			localStorage.removeItem( STORAGE_KEY );
+			saveStatus.textContent = 'Saved project cleared.';
+		}
+	);
+
+
+	/** Import editable glyph data from the pasted source field. */
+	document.querySelector( '#load-import' ).addEventListener(
+		'click',
+		() => {
+			try {
+				loadProject( JSON.parse( extractCollectionArray( importData.value ) ) );
+				saveStatus.textContent = 'Glyph collection loaded and saved locally.';
+				render();
+			} catch ( error ) {
+				saveStatus.textContent = `Could not load glyphs: ${error.message}`;
+			}
+		}
+	);
+
+
+	/** Add a named empty glyph to the switchable collection. */
+	document.querySelector( '#add-glyph' ).addEventListener(
+		'click',
+		() => {
+			const name = window.prompt( 'Glyph name or character:', 'B' );
+
+			if ( name === null || !name.trim() ) return;
+
+			state.glyphs.push( {
+				name: name.trim(),
+				paths: [ [] ],
+				pathIndex: 0,
+				origin: { x: 0, y: 0 },
+				advance: 3,
+			} );
+			state.glyphIndex = state.glyphs.length - 1;
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Delete the active glyph while retaining one safe editable glyph. */
+	document.querySelector( '#delete-glyph' ).addEventListener(
+		'click',
+		() => {
+			if ( state.glyphs.length <= 1 ) return;
+
+			state.glyphs.splice( state.glyphIndex, 1 );
+			state.glyphIndex = Math.max( 0, state.glyphIndex - 1 );
+			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Keep editor settings and glyph metadata in sync with their form controls. */
+	gridZoom.addEventListener( 'input', () => {
+		state.gridZoom = Number( gridZoom.value );
 		render();
 	} );
-
-	editorCanvas.addEventListener( 'pointermove', event => {
-		if ( !state.dragging || !state.selectedPoint ) return;
-		glyph().paths[ state.selectedPoint.pathIndex ][ state.selectedPoint.pointIndex ] = toGrid( canvasPosition( event, editorCanvas ) );
+	gridWidth.addEventListener( 'input', () => {
+		state.gridWidth = Number( gridWidth.value );
 		render();
 	} );
-
-	editorCanvas.addEventListener( 'pointerup', () => { state.dragging = false; } );
-	editorCanvas.addEventListener( 'contextmenu', event => { event.preventDefault(); const found = findPoint( canvasPosition( event, editorCanvas ) ); if ( found ) { glyph().paths[ found.pathIndex ].splice( found.pointIndex, 1 ); state.selectedPoint = null; render(); } } );
-
-	document.querySelectorAll( '[data-mode]' ).forEach( button => button.addEventListener( 'click', () => { state.mode = button.dataset.mode; document.querySelectorAll( '[data-mode]' ).forEach( item => item.classList.toggle( 'active', item === button ) ); } ) );
-	document.querySelector( '#delete-point' ).addEventListener( 'click', () => { if ( state.selectedPoint ) { glyph().paths[ state.selectedPoint.pathIndex ].splice( state.selectedPoint.pointIndex, 1 ); state.selectedPoint = null; render(); } } );
-	document.querySelector( '#add-path' ).addEventListener( 'click', () => { glyph().paths.push( [] ); glyph().pathIndex = glyph().paths.length - 1; state.selectedPoint = null; render(); } );
-	document.querySelector( '#delete-path' ).addEventListener( 'click', () => { if ( glyph().paths.length > 1 ) { glyph().paths.splice( glyph().pathIndex, 1 ); glyph().pathIndex = Math.max( 0, glyph().pathIndex - 1 ); state.selectedPoint = null; render(); } } );
-	document.querySelector( '#mirror-path' ).addEventListener( 'click', () => { const path = glyph().paths[ glyph().pathIndex ]; glyph().paths.push( path.map( point => [ -point[ 0 ], point[ 1 ] ] ) ); glyph().pathIndex = glyph().paths.length - 1; render(); } );
-	document.querySelectorAll( '[data-origin]' ).forEach( button => button.addEventListener( 'click', () => { if ( button.dataset.origin === 'zero' ) { glyph().origin = { x: 0, y: 0 }; render(); return; } const points = glyph().paths.flat(); if ( !points.length ) return; const xs = points.map( point => point[ 0 ] ); const ys = points.map( point => point[ 1 ] ); glyph().origin.x = Math.round( ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2 ); glyph().origin.y = button.dataset.origin === 'top' ? Math.min( ...ys ) : button.dataset.origin === 'bottom' ? Math.max( ...ys ) : Math.round( ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2 ); render(); } ) );
-	document.querySelector( '#copy-export' ).addEventListener( 'click', async () => { await navigator.clipboard.writeText( exportData.value ); } );
-	document.querySelector( '#clear-saved' ).addEventListener( 'click', () => { localStorage.removeItem( STORAGE_KEY ); saveStatus.textContent = 'Saved project cleared.'; } );
-	document.querySelector( '#load-import' ).addEventListener( 'click', () => { try { loadProject( JSON.parse( extractCollectionArray( importData.value ) ) ); saveStatus.textContent = 'Glyph collection loaded and saved locally.'; render(); } catch ( error ) { saveStatus.textContent = `Could not load glyphs: ${error.message}`; } } );
-	document.querySelector( '#add-glyph' ).addEventListener( 'click', () => { const name = window.prompt( 'Glyph name or character:', 'B' ); if ( name === null || !name.trim() ) return; state.glyphs.push( { name: name.trim(), paths: [ [] ], pathIndex: 0, origin: { x: 0, y: 0 }, advance: 3 } ); state.glyphIndex = state.glyphs.length - 1; state.selectedPoint = null; render(); } );
-	document.querySelector( '#delete-glyph' ).addEventListener( 'click', () => { if ( state.glyphs.length > 1 ) { state.glyphs.splice( state.glyphIndex, 1 ); state.glyphIndex = Math.max( 0, state.glyphIndex - 1 ); state.selectedPoint = null; render(); } } );
-	gridZoom.addEventListener( 'input', () => { state.gridZoom = Number( gridZoom.value ); render(); } );
-	gridWidth.addEventListener( 'input', () => { state.gridWidth = Number( gridWidth.value ); render(); } );
-	gridHeight.addEventListener( 'input', () => { state.gridHeight = Number( gridHeight.value ); render(); } );
-	assetName.addEventListener( 'input', () => { glyph().name = assetName.value; render(); } );
-	glyphAdvance.addEventListener( 'input', () => { glyph().advance = Number( glyphAdvance.value ); render(); } );
+	gridHeight.addEventListener( 'input', () => {
+		state.gridHeight = Number( gridHeight.value );
+		render();
+	} );
+	assetName.addEventListener( 'input', () => {
+		glyph().name = assetName.value;
+		render();
+	} );
+	glyphAdvance.addEventListener( 'input', () => {
+		glyph().advance = Number( glyphAdvance.value );
+		render();
+	} );
 	previewScale.addEventListener( 'input', render );
 	previewGlow.addEventListener( 'change', render );
-	document.addEventListener( 'keydown', event => { if ( ( event.key === 'Delete' || event.key === 'Backspace' ) && state.selectedPoint ) { event.preventDefault(); document.querySelector( '#delete-point' ).click(); } } );
+
+
+	/** Apply the standard delete key to whichever point is currently selected. */
+	document.addEventListener(
+		'keydown',
+		event => {
+			const isDeleteKey = event.key === 'Delete' || event.key === 'Backspace';
+
+			if ( !isDeleteKey || !state.selectedPoint ) return;
+
+			event.preventDefault();
+			document.querySelector( '#delete-point' ).click();
+		}
+	);
 
 	try {
 		const savedProject = localStorage.getItem( STORAGE_KEY );
