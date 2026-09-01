@@ -30,6 +30,8 @@
 		TEXT_FONT: '16px monospace',
 		/** Extra logical pixels outside the canvas allowed before vector culling. */
 		CULL_BUFFER: 32,
+		/** Centred world-camera scale; simulation units stay unchanged. */
+		ZOOM: 1,
 		/** Fixed number of game updates run each second. */
 		UPDATE_RATE: 60,
 		/** Maximum fixed updates processed after one slow display frame. */

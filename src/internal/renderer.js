@@ -256,10 +256,11 @@
 	 * @returns {CanvasRenderingContext2D} Context used for vector commands
 	 * @private
 	 */
-	function ensureLineLayer() {
+	function ensureLineLayer( screen = false ) {
 
 		const canvas = bm.Core.canvas;
 		const resolution = bm.Core.resolution || 1;
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
 
 		if ( !lineCanvas ) {
 			lineCanvas = document.createElement( 'canvas' );
@@ -272,10 +273,19 @@
 			lineContext = lineCanvas.getContext( '2d' );
 			lineContext.lineCap = 'round';
 			lineContext.lineJoin = 'round';
-			lineContext.setTransform( resolution, 0, 0, resolution, 0, 0 );
 			lineResolution = resolution;
 
 		}
+
+		// Screen-space drawing skips the world-camera transform for fixed UI.
+		lineContext.setTransform(
+			resolution * zoom,
+			0,
+			0,
+			resolution * zoom,
+			canvas.width * ( 1 - zoom ) / 2,
+			canvas.height * ( 1 - zoom ) / 2
+		);
 
 		return lineContext;
 
@@ -318,9 +328,13 @@
 	 */
 	function prepareLineContext( context, options ) {
 
+		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+
 		context.save();
 		context.strokeStyle = options.colour || '#ffffff';
-		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
+		// Camera zoom changes world geometry, but vector strokes retain their
+		// configured screen-pixel thickness just as they do for asset scaling.
+		context.lineWidth = ( options.width ?? bm.CONFIG.LINE_WIDTH ) / zoom;
 		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
 		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
 
@@ -340,12 +354,17 @@
 	 * @returns {boolean} True when the area should be drawn
 	 * @private
 	 */
-	function isVisible( left, top, right, bottom ) {
+	function isVisible( left, top, right, bottom, screen = false ) {
 
 		const buffer = bm.CONFIG.CULL_BUFFER;
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const halfWidth = bm.Core.width / zoom / 2;
+		const halfHeight = bm.Core.height / zoom / 2;
+		const centreX = bm.Core.width / 2;
+		const centreY = bm.Core.height / 2;
 
-		return right >= -buffer && bottom >= -buffer
-			&& left <= bm.Core.width + buffer && top <= bm.Core.height + buffer;
+		return right >= centreX - halfWidth - buffer && bottom >= centreY - halfHeight - buffer
+			&& left <= centreX + halfWidth + buffer && top <= centreY + halfHeight + buffer;
 
 	}
 
@@ -359,9 +378,9 @@
 	 * @returns {CanvasRenderingContext2D} Active line-layer context
 	 * @private
 	 */
-	bm.Draw._getLineContext = function() {
+	bm.Draw._getLineContext = function( options = {} ) {
 
-		return ensureLineLayer();
+		return ensureLineLayer( options.screen );
 
 	};
 
@@ -390,6 +409,7 @@
 	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Screen-pixel stroke width
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
 	 * @param {string} [options.fill] Fill colour for closed paths
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
 	 * @returns {void}
 	 */
@@ -399,9 +419,9 @@
 		// Hand-authored asset objects without the cached radius stay drawable.
 		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale );
 
-		if ( !isVisible( x - radius, y - radius, x + radius, y + radius ) ) return;
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
 
-		const context = ensureLineLayer();
+		const context = ensureLineLayer( options.screen );
 
 		prepareLineContext( context, options );
 		context.translate( x, y );
@@ -423,7 +443,7 @@
 	 * Draw all valid paths using the supplied current canvas state.
 	 *
 	 * @param {CanvasRenderingContext2D} context Target context
-	 * @param {number[][][]} paths Vector paths
+	 * @param {number[][][]} paths Vector paths with straight or quadratic segments
 	 * @param {string} [fill] Optional fill colour for explicitly closed paths
 	 * @returns {void}
 	 * @private
@@ -453,13 +473,21 @@
 			context.moveTo( path[ 0 ][ 0 ], path[ 0 ][ 1 ] );
 
 			for ( let index = 1; index < path.length; index++ ) {
-				context.lineTo( path[ index ][ 0 ], path[ index ][ 1 ] );
+				const segment = path[ index ];
+
+				if ( segment.length === 4 ) {
+					context.quadraticCurveTo( segment[ 0 ], segment[ 1 ], segment[ 2 ], segment[ 3 ] );
+				} else {
+					context.lineTo( segment[ 0 ], segment[ 1 ] );
+				}
 			}
 
 			const firstPoint = path[ 0 ];
 			const lastPoint = path[ path.length - 1 ];
-			const isClosed = Math.abs( firstPoint[ 0 ] - lastPoint[ 0 ] ) < .0001
-				&& Math.abs( firstPoint[ 1 ] - lastPoint[ 1 ] ) < .0001;
+			const lastX = lastPoint.length === 4 ? lastPoint[ 2 ] : lastPoint[ 0 ];
+			const lastY = lastPoint.length === 4 ? lastPoint[ 3 ] : lastPoint[ 1 ];
+			const isClosed = Math.abs( firstPoint[ 0 ] - lastX ) < .0001
+				&& Math.abs( firstPoint[ 1 ] - lastY ) < .0001;
 
 			// Only explicitly closed paths receive a fill, so line artwork stays open.
 			if ( fill && isClosed ) {
@@ -482,13 +510,14 @@
 	 * @param {number} x2 Line end horizontal position
 	 * @param {number} y2 Line end vertical position
 	 * @param {Object} [options={}] Stroke options
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @returns {void}
 	 */
 	bm.Draw.line = function( x1, y1, x2, y2, options = {} ) {
 
-		if ( !isVisible( Math.min( x1, x2 ), Math.min( y1, y2 ), Math.max( x1, x2 ), Math.max( y1, y2 ) ) ) return;
+		if ( !isVisible( Math.min( x1, x2 ), Math.min( y1, y2 ), Math.max( x1, x2 ), Math.max( y1, y2 ), options.screen ) ) return;
 
-		const context = ensureLineLayer();
+		const context = ensureLineLayer( options.screen );
 
 		prepareLineContext( context, options );
 		context.beginPath();
@@ -508,13 +537,14 @@
 	 * @param {number} radius Circle radius
 	 * @param {Object} [options={}] Stroke options
 	 * @param {string} [options.fill] Interior fill colour
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @returns {void}
 	 */
 	bm.Draw.circle = function( x, y, radius, options = {} ) {
 
-		if ( !isVisible( x - radius, y - radius, x + radius, y + radius ) ) return;
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
 
-		const context = ensureLineLayer();
+		const context = ensureLineLayer( options.screen );
 
 		prepareLineContext( context, options );
 		context.beginPath();

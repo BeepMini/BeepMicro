@@ -138,15 +138,21 @@ const bm = window.bm = window.bm || {};
 	 * This conversion keeps game pointer coordinates accurate in either case.
 	 *
 	 * @param {MouseEvent|PointerEvent} event Browser pointer event
+	 * @param {boolean} [screen=false] Return fixed screen coordinates without camera zoom
 	 * @returns {{x:number, y:number}} Logical game position
 	 */
-	bm.pointerPosition = function( event ) {
+	bm.pointerPosition = function( event, screen = false ) {
 
 		const bounds = canvas.getBoundingClientRect();
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const x = ( event.clientX - bounds.left ) * bm.Core.width / bounds.width;
+		const y = ( event.clientY - bounds.top ) * bm.Core.height / bounds.height;
 
 		return {
-			x: ( event.clientX - bounds.left ) * bm.Core.width / bounds.width,
-			y: ( event.clientY - bounds.top ) * bm.Core.height / bounds.height,
+			// Rendering zooms around the logical canvas centre, so input must perform
+			// the inverse transform before game code receives its usual coordinates.
+			x: ( x - bm.Core.width / 2 ) / zoom + bm.Core.width / 2,
+			y: ( y - bm.Core.height / 2 ) / zoom + bm.Core.height / 2,
 		};
 
 	};

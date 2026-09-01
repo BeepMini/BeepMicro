@@ -50,12 +50,13 @@
 	 * @param {Object} [options={}] Draw options
 	 * @param {'left'|'center'|'right'} [options.align='left'] Horizontal alignment
 	 * @param {CanvasTextBaseline} [options.baseline='alphabetic'] Vertical alignment
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @param {number} [options.lineHeight] Gap between multiline baselines
 	 * @returns {number} Width of the widest rendered line
 	 */
 	bm.Draw.canvasText = function( font, text, x, y, options = {} ) {
 
-		const context = bm.Draw._getLineContext();
+		const context = bm.Draw._getLineContext( options );
 		const lines = String( text ).split( '\n' );
 		const lineHeight = options.lineHeight ?? lineHeightForFont( font );
 

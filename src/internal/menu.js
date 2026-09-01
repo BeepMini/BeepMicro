@@ -28,6 +28,7 @@
 	 * @param {string} [options.marker='>'] Selected-item marker, drawn beside its label
 	 * @param {boolean} [options.touch=true] Whether visible rows can be tapped
 	 * @param {number} [options.tapWidth=280] Width of each tappable row in pixels
+	 * @param {boolean} [options.screen=true] Draw and receive taps in fixed UI space
 	 * @param {string} [options.upAction='up'] Input action that moves upward
 	 * @param {string} [options.downAction='down'] Input action that moves downward
 	 * @param {string} [options.selectAction='select'] Input action that chooses an item
@@ -50,6 +51,7 @@
 			colour: options.colour || '#77e8ff',
 			selectedColour: options.selectedColour || '#ffffff',
 			marker: options.marker ?? '>',
+			screen: options.screen ?? true,
 			tapWidth: options.tapWidth ?? 280,
 			upAction: options.upAction || 'up',
 			downAction: options.downAction || 'down',
@@ -84,7 +86,7 @@
 
 			if ( !touchEnabled ) return;
 
-			const point = bm.pointerPosition( event );
+			const point = bm.pointerPosition( event, settings.screen );
 			const itemIndex = Math.floor(
 				( point.y - settings.y + settings.lineHeight / 2 ) / settings.lineHeight
 			);
@@ -144,6 +146,7 @@
 							align: 'center',
 							size: settings.size,
 							colour: isSelected ? settings.selectedColour : settings.colour,
+							screen: settings.screen,
 						};
 						const y = settings.y + index * settings.lineHeight;
 
@@ -165,6 +168,7 @@
 									align: 'right',
 									size: settings.size,
 									colour: settings.selectedColour,
+									screen: settings.screen,
 								}
 							);
 						}

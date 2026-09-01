@@ -30,16 +30,26 @@
 
 			for ( let index = 1; index < path.length; index++ ) {
 
-				const start = path[ index - 1 ];
-				const end = path[ index ];
+				const previous = path[ index - 1 ];
+				const segment = path[ index ];
+				const start = previous.length === 4 ? [ previous[ 2 ], previous[ 3 ] ] : previous;
+				const end = segment.length === 4 ? [ segment[ 2 ], segment[ 3 ] ] : segment;
 				const middleX = ( start[ 0 ] + end[ 0 ] ) / 2 - asset.originX;
 				const middleY = ( start[ 1 ] + end[ 1 ] ) / 2 - asset.originY;
 
 				// Centre each line segment on itself so it spins naturally in flight.
-				const segment = bm.asset(
+				const particleSegment = segment.length === 4
+					? [
+						segment[ 0 ] - asset.originX - middleX,
+						segment[ 1 ] - asset.originY - middleY,
+						end[ 0 ] - asset.originX - middleX,
+						end[ 1 ] - asset.originY - middleY,
+					]
+					: [ end[ 0 ] - asset.originX - middleX, end[ 1 ] - asset.originY - middleY ];
+				const particle = bm.asset(
 					[ [
 						[ start[ 0 ] - asset.originX - middleX, start[ 1 ] - asset.originY - middleY ],
-						[ end[ 0 ] - asset.originX - middleX, end[ 1 ] - asset.originY - middleY ],
+						particleSegment,
 					] ]
 				);
 
@@ -49,7 +59,7 @@
 				bm.Particles.add(
 					{
 						...settings,
-						asset: segment,
+						asset: particle,
 						x: x + middleX,
 						y: y + middleY,
 						vx: Math.cos( direction ) * speed,

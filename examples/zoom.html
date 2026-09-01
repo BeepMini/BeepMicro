@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Render Zoom</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Render zoom</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p><label>Zoom <input id="zoom" type="range" min="0.5" max="2" step="0.1" value="0.5"></label> Use left/right to turn and up to thrust.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates a centred world-camera zoom without changing game coordinates. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const control = document.querySelector( '#zoom' );
+			const ship = bm.asset( [ [ [ 0, -24 ], [ 17, 20 ], [ 0, 10 ], [ -17, 20 ], [ 0, -24 ] ] ] );
+			const player = { x: 320, y: 180, angle: 0, velocityX: 0, velocityY: 0 };
+			const world = { left: -320, top: -180, width: 1280, height: 720 };
+			const gridSize = 80;
+
+			bm.CONFIG.ZOOM = Number( control.value );
+			bm.init( { canvas } );
+			bm.Input.bind( 'left', [ 'ArrowLeft', 'KeyA' ] );
+			bm.Input.bind( 'right', [ 'ArrowRight', 'KeyD' ] );
+			bm.Input.bind( 'up', [ 'ArrowUp', 'KeyW' ] );
+
+
+		/** Change the camera scale while simulation coordinates stay fixed. */
+		control.addEventListener( 'input', () => {
+
+			bm.CONFIG.ZOOM = Number( control.value );
+
+		} );
+
+
+		/** Update Asteroids-style rotation, thrust, drag, and world wrapping. */
+		function update( deltaTime ) {
+
+			const turn = bm.Input.held( 'right' ) - bm.Input.held( 'left' );
+			const thrust = bm.Input.held( 'up' );
+
+			player.angle += turn * 4 * deltaTime;
+
+			if ( thrust ) {
+				player.velocityX += Math.sin( player.angle ) * 220 * deltaTime;
+				player.velocityY -= Math.cos( player.angle ) * 220 * deltaTime;
+			}
+
+			player.x += player.velocityX * deltaTime;
+			player.y += player.velocityY * deltaTime;
+			player.velocityX *= Math.pow( .35, deltaTime );
+			player.velocityY *= Math.pow( .35, deltaTime );
+
+			if ( player.x < world.left ) player.x += world.width;
+			if ( player.x > world.left + world.width ) player.x -= world.width;
+			if ( player.y < world.top ) player.y += world.height;
+			if ( player.y > world.top + world.height ) player.y -= world.height;
+
+			bm.Input.endFrame();
+
+		}
+
+
+		/** Draw a fixed world and the player using unmodified simulation coordinates. */
+		function render() {
+
+			const speed = Math.hypot( player.velocityX, player.velocityY );
+
+			bm.Draw.clear();
+
+			// World-space grid cells make the pull-back and zoom-in effect easy to see.
+			for ( let x = world.left; x <= world.left + world.width; x += gridSize ) {
+				bm.Draw.line( x, world.top, x, world.top + world.height, {
+					colour: '#16233a',
+					width: .5,
+				} );
+			}
+
+			for ( let y = world.top; y <= world.top + world.height; y += gridSize ) {
+				bm.Draw.line( world.left, y, world.left + world.width, y, {
+					colour: '#16233a',
+					width: .5,
+				} );
+			}
+
+			bm.Draw.line( world.left, 180, world.left + world.width, 180, { colour: '#314465' } );
+			bm.Draw.line( 320, world.top, 320, world.top + world.height, { colour: '#314465' } );
+			bm.Draw.circle( -160, 180, 26, { colour: '#ffcf70', width: 2 } );
+			bm.Draw.circle( 800, 180, 26, { colour: '#ffcf70', width: 2 } );
+			bm.Draw.circle( 320, -90, 26, { colour: '#ffcf70', width: 2 } );
+			bm.Draw.circle( 320, 450, 26, { colour: '#ffcf70', width: 2 } );
+			bm.Draw.asset( ship, player.x, player.y, { angle: player.angle, colour: '#77e8ff', width: 2 } );
+			bm.Draw.text( `ZOOM ${bm.CONFIG.ZOOM.toFixed( 1 )}`, 320, 55, {
+				align: 'center',
+				size: 16,
+				colour: '#b8ff97',
+				screen: true,
+			} );
+
+			// This compact HUD remains fixed while the world-camera zoom changes.
+			bm.Draw.line( 18, 18, 198, 18, { colour: '#77e8ff', screen: true } );
+			bm.Draw.line( 18, 18, 18, 76, { colour: '#77e8ff', screen: true } );
+			bm.Draw.text( 'FLIGHT TEST', 30, 33, {
+				size: 12,
+				colour: '#77e8ff',
+				screen: true,
+			} );
+			bm.Draw.text( `SPEED ${Math.round( speed )}`, 30, 57, {
+				size: 11,
+				colour: '#b8ff97',
+				screen: true,
+			} );
+			bm.Draw.line( 110, 63, 180, 63, { colour: '#314465', width: 4, screen: true } );
+			bm.Draw.line( 110, 63, 110 + Math.min( 70, speed / 4 ), 63, {
+				colour: '#b8ff97',
+				width: 4,
+				screen: true,
+			} );
+
+		}
+
+
+		bm.frame( update, render );
+	} )();
+	</script>
+</body>
+</html>

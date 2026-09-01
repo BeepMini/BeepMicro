@@ -9,12 +9,12 @@
 	/**
 	 * Apply one fixed arcade-style line pattern to a renderer context.
 	 *
-	 * Dash values scale with stroke width, then divide by an asset transform so
-	 * their finished on-screen proportions match the finished line width.
+	 * Dash values scale with stroke width, then divide by object and camera scale
+	 * so their finished on-screen proportions match the finished line width.
 	 *
 	 * @param {CanvasRenderingContext2D} context Target vector context
 	 * @param {string} style Requested preset name
-	 * @param {number} [scale=1] Current asset scale
+	 * @param {number} [scale=1] Combined asset and camera scale
 	 * @param {number} [width=bm.CONFIG.LINE_WIDTH] Requested line width
 	 * @returns {void}
 	 * @private
@@ -56,8 +56,9 @@
 
 			if ( style === 'solid' ) return draw( ...args );
 
-			const context = bm.Draw._getLineContext();
-			const scale = scalesAsset ? options.scale || 1 : 1;
+			const context = bm.Draw._getLineContext( options );
+			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+			const scale = ( scalesAsset ? options.scale || 1 : 1 ) * zoom;
 			const width = options.width ?? bm.CONFIG.LINE_WIDTH;
 
 			context.save();

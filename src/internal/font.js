@@ -30,11 +30,19 @@
 		let maximumY = -Infinity;
 
 		for ( const path of glyph.paths ) {
-			for ( const point of path ) {
-				minimumX = Math.min( minimumX, point[ 0 ] );
-				minimumY = Math.min( minimumY, point[ 1 ] );
-				maximumX = Math.max( maximumX, point[ 0 ] );
-				maximumY = Math.max( maximumY, point[ 1 ] );
+			for ( const segment of path ) {
+				// Quadratic curves stay inside their endpoint-control polygon, making
+				// this conservative measurement reliable for layout and alignment.
+				minimumX = Math.min( minimumX, segment[ 0 ] );
+				minimumY = Math.min( minimumY, segment[ 1 ] );
+				maximumX = Math.max( maximumX, segment[ 0 ] );
+				maximumY = Math.max( maximumY, segment[ 1 ] );
+				if ( segment.length === 4 ) {
+					minimumX = Math.min( minimumX, segment[ 2 ] );
+					minimumY = Math.min( minimumY, segment[ 3 ] );
+					maximumX = Math.max( maximumX, segment[ 2 ] );
+					maximumY = Math.max( maximumY, segment[ 3 ] );
+				}
 			}
 		}
 

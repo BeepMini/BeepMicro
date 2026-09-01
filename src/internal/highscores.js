@@ -185,6 +185,7 @@
 	 * @param {string} [options.title='HIGH SCORES'] Heading text
 	 * @param {number} [options.lineHeight=18] Distance between lines in pixels
 	 * @param {number} [options.limit=10] Maximum visible entries
+	 * @param {boolean} [options.screen=true] Draw in fixed UI space
 	 * @returns {void}
 	 */
 	bm.Highscores.draw = function( listName = DEFAULT_LIST, x = 0, y = 0, options = {} ) {
@@ -192,15 +193,16 @@
 		const title = options.title || 'HIGH SCORES';
 		const lineHeight = options.lineHeight || 18;
 		const scores = bm.Highscores.load( listName ).slice( 0, options.limit || DEFAULT_LIMIT );
+		const drawOptions = { screen: true, ...options };
 
-		drawText( title, x, y, options );
+		drawText( title, x, y, drawOptions );
 
 		for ( let index = 0; index < scores.length; index++ ) {
 
 			const entry = scores[ index ];
 			const line = `${index + 1}. ${entry.name}  ${entry.score}`;
 
-			drawText( line, x, y + ( index + 1 ) * lineHeight, options );
+			drawText( line, x, y + ( index + 1 ) * lineHeight, drawOptions );
 
 		}
 
