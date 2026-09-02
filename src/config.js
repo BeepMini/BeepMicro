@@ -1,44 +1,49 @@
 /**
- * BeepMicro's central configuration defaults.
+ * Config slots keep the build compact while preserving readable source usage.
  *
- * Change values on `bm.CONFIG` after loading BeepMicro and before starting a
- * game. Existing values are retained, so a game may also define `window.bm`
- * configuration before loading its chosen library bundle.
+ * The minifier shortens these constant names and leaves only numeric indexes.
+ */
+const CONFIG_LINE_WIDTH = 0;
+const CONFIG_CANVAS_WIDTH = 1;
+const CONFIG_CANVAS_HEIGHT = 2;
+const CONFIG_RESOLUTION = 3;
+const CONFIG_BACKGROUND = 4;
+const CONFIG_GLOW_STRENGTH = 5;
+const CONFIG_GLOW_BLURS = 6;
+const CONFIG_GLOW_ALPHA = 7;
+const CONFIG_TEXT_RENDERER = 8;
+const CONFIG_TEXT_FONT = 9;
+const CONFIG_CULL_BUFFER = 10;
+const CONFIG_ZOOM = 11;
+const CONFIG_UPDATE_RATE = 12;
+const CONFIG_MAX_UPDATES_PER_FRAME = 13;
+const CONFIG_SCREENSHOT_KEY = 14;
+
+
+/**
+ * BeepMicro's tunable values, ordered by the config constants above.
+ *
+ * Source comments remain here for editing, while compact builds contain only
+ * the array values and numeric slot accesses.
  */
 ( function( bm ) {
 
-	bm.CONFIG = {
-		/** Default sharp vector stroke thickness in screen pixels. */
-		LINE_WIDTH: 1.5,
-		/** Internal width for a canvas created by bm.init(). */
-		CANVAS_WIDTH: 640,
-		/** Internal 16:9 height for a canvas created by bm.init(). */
-		CANVAS_HEIGHT: 360,
-		/** Physical pixels used for each logical game coordinate. */
-		RESOLUTION: 2,
-		/** Background used when Draw.clear() is called without a colour. */
-		BACKGROUND: '#050816',
-		/** Normal glow multiplier; zero disables only the glow bloom. */
-		GLOW_STRENGTH: 1,
-		/** Blur radii layered together to produce the soft vector glow. */
-		GLOW_BLURS: [ 3, 9, 18 ],
-		/** Opacity of the glow layers before GLOW_STRENGTH is applied. */
-		GLOW_ALPHA: 0.6,
-		/** Text backend used by Draw.text(): 'vector' or 'canvas'. */
-		TEXT_RENDERER: 'vector',
-		/** Browser font used when TEXT_RENDERER is set to 'canvas'. */
-		TEXT_FONT: '16px monospace',
-		/** Extra logical pixels outside the canvas allowed before vector culling. */
-		CULL_BUFFER: 32,
-		/** Centred world-camera scale; simulation units stay unchanged. */
-		ZOOM: 1,
-		/** Fixed number of game updates run each second. */
-		UPDATE_RATE: 60,
-		/** Maximum fixed updates processed after one slow display frame. */
-		MAX_UPDATES_PER_FRAME: 5,
-		/** Keyboard code used by the optional screenshot module. */
-		SCREENSHOT_KEY: 'Digit0',
-		...bm.CONFIG,
-	};
+	bm.CONFIG = [
+		1.5, // Default sharp vector stroke thickness in screen pixels.
+		640, // Internal width for a canvas created by bm.init().
+		360, // Internal 16:9 height for a canvas created by bm.init().
+		2, // Physical pixels used for each logical game coordinate.
+		'#050816', // Background used when Draw.clear() has no colour.
+		1, // Normal glow multiplier; zero disables only the glow bloom.
+		[ 3, 9, 18 ], // Blur radii layered together for soft vector glow.
+		.6, // Opacity of glow layers before GLOW_STRENGTH is applied.
+		'vector', // Text backend used by Draw.text(): 'vector' or 'canvas'.
+		'16px monospace', // Browser font used when TEXT_RENDERER is 'canvas'.
+		32, // Extra logical pixels outside the canvas allowed before culling.
+		1, // Centred world-camera scale; simulation units stay unchanged.
+		60, // Fixed number of game updates run each second.
+		5, // Maximum fixed updates processed after one slow display frame.
+		'Digit0', // Keyboard code used by the optional screenshot module.
+	];
 
 } )( window.bm = window.bm || {} );

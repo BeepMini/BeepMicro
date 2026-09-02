@@ -8,7 +8,7 @@
 	 */
 	function usesCanvasText() {
 
-		return bm.CONFIG.TEXT_RENDERER === 'canvas';
+		return bm.CONFIG[ CONFIG_TEXT_RENDERER ] === 'canvas';
 
 	}
 
@@ -22,7 +22,7 @@
 	 */
 	function canvasFont( options ) {
 
-		return options.font || bm.CONFIG.TEXT_FONT;
+		return options.font || bm.CONFIG[ CONFIG_TEXT_FONT ];
 
 	}
 

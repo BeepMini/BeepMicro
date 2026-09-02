@@ -4,18 +4,19 @@
 	 * Vector drawing and final-frame presentation.
 	 *
 	 * Artwork is first drawn to a private line canvas. The visible canvas then
-	 * receives several blurred screen-blended copies followed by the sharp lines.
-	 * This makes glow automatic and keeps every asset visually consistent.
+	 * receives sharp artwork followed by several blurred, screen-blended copies.
+	 * Keeping bloom above solid fills lets the light visibly spill across them while
+	 * the unblurred first pass preserves the artwork's crisp outline.
 	 */
 	bm.Draw = {};
 
 	let lineCanvas;
 	let lineContext;
 	let lineResolution = 0;
-	let background = bm.CONFIG.BACKGROUND;
+	let background = bm.CONFIG[ CONFIG_BACKGROUND ];
 	let shakeAmount = 0;
 	let shakeRemaining = 0;
-	let glowStrength = bm.CONFIG.GLOW_STRENGTH;
+	let glowStrength = bm.CONFIG[ CONFIG_GLOW_STRENGTH ];
 	let glowTransition = null;
 	let glowPulse = null;
 	let drawAlpha = 1;
@@ -218,10 +219,10 @@
 
 			glowStrength = isRising
 				? lerpGlow( glowPulse.from, glowPulse.peak, phaseAmount )
-				: lerpGlow( glowPulse.peak, bm.CONFIG.GLOW_STRENGTH, phaseAmount );
+				: lerpGlow( glowPulse.peak, bm.CONFIG[ CONFIG_GLOW_STRENGTH ], phaseAmount );
 
 			if ( glowPulse.elapsed >= glowPulse.duration ) {
-				glowStrength = bm.CONFIG.GLOW_STRENGTH;
+				glowStrength = bm.CONFIG[ CONFIG_GLOW_STRENGTH ];
 				glowPulse = null;
 			}
 		}
@@ -260,7 +261,7 @@
 
 		const canvas = bm.Core.canvas;
 		const resolution = bm.Core.resolution || 1;
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
 
 		if ( !lineCanvas ) {
 			lineCanvas = document.createElement( 'canvas' );
@@ -295,10 +296,10 @@
 	/**
 	 * Clear the private vector layer and set the next frame's background colour.
 	 *
-	 * @param {string} [colour=bm.CONFIG.BACKGROUND] CSS background colour
+	 * @param {string} [colour=bm.CONFIG[CONFIG_BACKGROUND]] CSS background colour
 	 * @returns {void}
 	 */
-	bm.Draw.clear = function( colour = bm.CONFIG.BACKGROUND ) {
+	bm.Draw.clear = function( colour = bm.CONFIG[ CONFIG_BACKGROUND ] ) {
 
 		const context = ensureLineLayer();
 
@@ -320,7 +321,7 @@
 	 * @param {CanvasRenderingContext2D} context Target line-layer context
 	 * @param {Object} options Vector draw options
 	 * @param {string} [options.colour='#ffffff'] Stroke colour
-	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Stroke width in pixels
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Stroke width in pixels
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
 	 * @param {boolean} [options.additive=false] Use lighter blend mode
 	 * @returns {void}
@@ -328,13 +329,13 @@
 	 */
 	function prepareLineContext( context, options ) {
 
-		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
 
 		context.save();
 		context.strokeStyle = options.colour || '#ffffff';
 		// Camera zoom changes world geometry, but vector strokes retain their
 		// configured screen-pixel thickness just as they do for asset scaling.
-		context.lineWidth = ( options.width ?? bm.CONFIG.LINE_WIDTH ) / zoom;
+		context.lineWidth = ( options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ] ) / zoom;
 		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
 		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
 
@@ -356,8 +357,8 @@
 	 */
 	function isVisible( left, top, right, bottom, screen = false ) {
 
-		const buffer = bm.CONFIG.CULL_BUFFER;
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
 		const halfWidth = bm.Core.width / zoom / 2;
 		const halfHeight = bm.Core.height / zoom / 2;
 		const centreX = bm.Core.width / 2;
@@ -406,9 +407,10 @@
 	 * @param {number} [options.scale=1] Asset scale
 	 * @param {number} [options.angle=0] Rotation in radians
 	 * @param {string} [options.colour='#ffffff'] Stroke colour
-	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Screen-pixel stroke width
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Screen-pixel stroke width
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
 	 * @param {string} [options.fill] Fill colour for closed paths
+	 * @param {boolean} [options.forceFill=false] Fill open paths by closing them visually
 	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
 	 * @returns {void}
@@ -432,7 +434,7 @@
 		// Canvas scales line width with coordinates. Divide to keep pixel width fixed.
 		context.lineWidth /= Math.abs( scale );
 
-		strokePaths( context, asset.paths, options.fill );
+		strokePaths( context, asset.paths, options.fill, options.forceFill );
 
 		context.restore();
 
@@ -444,11 +446,12 @@
 	 *
 	 * @param {CanvasRenderingContext2D} context Target context
 	 * @param {number[][][]} paths Vector paths with straight or quadratic segments
-	 * @param {string} [fill] Optional fill colour for explicitly closed paths
+	 * @param {string} [fill] Optional fill colour for closed paths
+	 * @param {boolean} [forceFill=false] Fill open paths by closing them visually
 	 * @returns {void}
 	 * @private
 	 */
-	function strokePaths( context, paths, fill ) {
+	function strokePaths( context, paths, fill, forceFill = false ) {
 
 		for ( const path of paths ) {
 
@@ -457,14 +460,16 @@
 
 			if ( path.length === 1 ) {
 				// Canvas does not reliably display a zero-length stroke. Draw a filled
-				// round dot instead. Its effective stroke is 1.5× heavier than normal,
-				// then its round cap is enlarged too, keeping punctuation clear at small
-				// font sizes and making one-point particles easier to see.
+				// round dot instead, with a diameter 1.5× the active line width. This
+				// keeps punctuation clear at small font sizes and dots easy to see.
 				const dotWidth = context.lineWidth * 1.5;
 
 				context.beginPath();
-				context.arc( path[ 0 ][ 0 ], path[ 0 ][ 1 ], dotWidth * 0.75, 0, Math.PI * 2 );
-				context.fillStyle = fill || context.strokeStyle;
+				context.arc( path[ 0 ][ 0 ], path[ 0 ][ 1 ], dotWidth / 2, 0, Math.PI * 2 );
+				// A dot represents a zero-length stroke, so it must retain the stroke
+				// colour even when its containing asset uses a separate fill colour.
+				// This also keeps dots visible on force-filled assets.
+				context.fillStyle = context.strokeStyle;
 				context.fill();
 				continue;
 			}
@@ -489,8 +494,9 @@
 			const isClosed = Math.abs( firstPoint[ 0 ] - lastX ) < .0001
 				&& Math.abs( firstPoint[ 1 ] - lastY ) < .0001;
 
-			// Only explicitly closed paths receive a fill, so line artwork stays open.
-			if ( fill && isClosed ) {
+			// Open artwork normally stays open. forceFill deliberately closes only the
+			// filled area, leaving the original stroke path unchanged.
+			if ( fill && ( isClosed || forceFill ) ) {
 				context.fillStyle = fill;
 				context.fill();
 			}

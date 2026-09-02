@@ -10,7 +10,7 @@
 	 * Download the current visible game canvas as a timestamped PNG image.
 	 *
 	 * The downloaded file uses the physical canvas resolution, so it benefits
-	 * from an optional higher `bm.CONFIG.RESOLUTION` setting.
+	 * from an optional higher `CONFIG_RESOLUTION` setting.
 	 *
 	 * @param {string} [filename] Optional filename, including extension
 	 * @returns {void}
@@ -52,7 +52,7 @@
 	 */
 	function handleScreenshotKey( event ) {
 
-		if ( event.code !== bm.CONFIG.SCREENSHOT_KEY || event.repeat ) return;
+		if ( event.code !== bm.CONFIG[ CONFIG_SCREENSHOT_KEY ] || event.repeat ) return;
 
 		event.preventDefault();
 		bm.screenshot();

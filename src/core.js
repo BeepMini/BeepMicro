@@ -29,18 +29,18 @@ const bm = window.bm = window.bm || {};
 	 *
 	 * @param {Object} [options={}] Canvas options
 	 * @param {HTMLCanvasElement} [options.canvas] Existing canvas to use
-	 * @param {number} [options.width=bm.CONFIG.CANVAS_WIDTH] Logical canvas width in pixels
-	 * @param {number} [options.height=bm.CONFIG.CANVAS_HEIGHT] Logical canvas height in pixels
-	 * @param {number} [options.resolution=bm.CONFIG.RESOLUTION] Physical pixels per logical coordinate
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_CANVAS_WIDTH]] Logical canvas width in pixels
+	 * @param {number} [options.height=bm.CONFIG[CONFIG_CANVAS_HEIGHT]] Logical canvas height in pixels
+	 * @param {number} [options.resolution=bm.CONFIG[CONFIG_RESOLUTION]] Physical pixels per logical coordinate
 	 * @param {HTMLElement} [options.container=document.body] Parent for a new canvas
 	 * @returns {HTMLCanvasElement} The active game canvas
 	 */
 	bm.init = function( options = {} ) {
 
 		const suppliedCanvas = options.canvas;
-		const logicalWidth = options.width ?? ( suppliedCanvas ? suppliedCanvas.width : bm.CONFIG.CANVAS_WIDTH );
-		const logicalHeight = options.height ?? ( suppliedCanvas ? suppliedCanvas.height : bm.CONFIG.CANVAS_HEIGHT );
-		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG.RESOLUTION ) || 1 );
+		const logicalWidth = options.width ?? ( suppliedCanvas ? suppliedCanvas.width : bm.CONFIG[ CONFIG_CANVAS_WIDTH ] );
+		const logicalHeight = options.height ?? ( suppliedCanvas ? suppliedCanvas.height : bm.CONFIG[ CONFIG_CANVAS_HEIGHT ] );
+		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG[ CONFIG_RESOLUTION ] ) || 1 );
 
 		canvas = suppliedCanvas || document.createElement( 'canvas' );
 
@@ -97,7 +97,7 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Start BeepMicro's fixed-update, display-synchronised render loop.
 	 *
-	 * Updates run in steady slices at CONFIG.UPDATE_RATE (60 by default), while
+	 * Updates run in steady slices at CONFIG_UPDATE_RATE (60 by default), while
 	 * rendering runs once per display refresh. This keeps game logic, movement,
 	 * and collision consistent even when an individual display frame fluctuates.
 	 * The renderer is optional because a game may choose to draw manually.
@@ -144,7 +144,7 @@ const bm = window.bm = window.bm || {};
 	bm.pointerPosition = function( event, screen = false ) {
 
 		const bounds = canvas.getBoundingClientRect();
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
 		const x = ( event.clientX - bounds.left ) * bm.Core.width / bounds.width;
 		const y = ( event.clientY - bounds.top ) * bm.Core.height / bounds.height;
 
@@ -172,8 +172,8 @@ const bm = window.bm = window.bm || {};
 		// Cap elapsed real time so returning to a paused tab cannot create a long
 		// catch-up loop. The update cap below also protects slower devices.
 		const elapsedTime = Math.min( ( now - previousTime ) / 1000, 0.1 );
-		const fixedDeltaTime = 1 / bm.CONFIG.UPDATE_RATE;
-		const maximumUpdates = bm.CONFIG.MAX_UPDATES_PER_FRAME;
+		const fixedDeltaTime = 1 / bm.CONFIG[ CONFIG_UPDATE_RATE ];
+		const maximumUpdates = bm.CONFIG[ CONFIG_MAX_UPDATES_PER_FRAME ];
 		let updateCount = 0;
 
 		previousTime = now;

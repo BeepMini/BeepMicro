@@ -15,14 +15,14 @@
 	 * @param {CanvasRenderingContext2D} context Target vector context
 	 * @param {string} style Requested preset name
 	 * @param {number} [scale=1] Combined asset and camera scale
-	 * @param {number} [width=bm.CONFIG.LINE_WIDTH] Requested line width
+	 * @param {number} [width=bm.CONFIG[CONFIG_LINE_WIDTH]] Requested line width
 	 * @returns {void}
 	 * @private
 	 */
-	function applyStyle( context, style, scale = 1, width = bm.CONFIG.LINE_WIDTH ) {
+	function applyStyle( context, style, scale = 1, width = bm.CONFIG[ CONFIG_LINE_WIDTH ] ) {
 
 		const size = Math.max( .0001, Math.abs( scale ) || 1 );
-		const widthScale = Math.max( .1, Number( width ) || 0 ) / bm.CONFIG.LINE_WIDTH;
+		const widthScale = Math.max( .1, Number( width ) || 0 ) / bm.CONFIG[ CONFIG_LINE_WIDTH ];
 		let pattern = [];
 
 		if ( style === 'dashed' ) pattern = [ DASH_LENGTH * widthScale / size, DASH_GAP * widthScale / size ];
@@ -57,9 +57,9 @@
 			if ( style === 'solid' ) return draw( ...args );
 
 			const context = bm.Draw._getLineContext( options );
-			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG.ZOOM ) || 1 );
+			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
 			const scale = ( scalesAsset ? options.scale || 1 : 1 ) * zoom;
-			const width = options.width ?? bm.CONFIG.LINE_WIDTH;
+			const width = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
 
 			context.save();
 			applyStyle( context, style, scale, width );
