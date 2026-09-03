@@ -11,6 +11,7 @@ import { watchFile } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { transform } from 'esbuild';
+import { minify as terserMinify } from 'terser';
 
 
 /**
@@ -27,10 +28,14 @@ const MODULES = {
 	math:       { file: 'src/internal/math.js',         deps: [ 'core', 'utilities' ] },
 	assets:     { file: 'src/internal/assets.js',       deps: [ 'core', 'utilities' ] },
 	shapes:     { file: 'src/internal/shapes.js',       deps: [ 'assets' ] },
-	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities', 'assets', 'fontData' ] },
+	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities', 'assets' ] },
+	lineStyles: { file: 'src/internal/line-styles.js',  deps: [ 'renderer' ] },
+	vectorText: { file: 'src/internal/vector-text.js',  deps: [ 'renderer', 'fontData' ] },
+	canvasText: { file: 'src/internal/canvas-text.js',  deps: [ 'renderer' ] },
+	text:       { file: 'src/internal/text.js',         deps: [ 'renderer' ] },
 	scenes:     { file: 'src/internal/scenes.js',       deps: [ 'core' ] },
-	menu:       { file: 'src/internal/menu.js',         deps: [ 'core', 'renderer', 'input' ] },
-	highscores: { file: 'src/internal/highscores.js',   deps: [ 'core', 'renderer' ] },
+	menu:       { file: 'src/internal/menu.js',         deps: [ 'core', 'text', 'input' ] },
+	highscores: { file: 'src/internal/highscores.js',   deps: [ 'core', 'text' ] },
 	highscoresRemote: { file: 'src/internal/highscores-remote.js', deps: [ 'highscores' ] },
 	font:       { file: 'src/internal/font.js',         deps: [ 'core', 'assets' ] },
 	fontData:   { file: 'src/internal/font-data.js',    deps: [ 'font' ] },
@@ -133,6 +138,30 @@ function detectGameModules( source ) {
 		modules.add( 'particlesExplode' );
 	}
 
+	// Text backends extend bm.Draw. Generic text follows the static config choice,
+	// letting a size-focused game select browser text without shipping glyph data.
+	const usesGenericText = /\bbm\.(?:Draw\.(?:text|textWidth)|Menu|Highscores)\b/.test( source );
+	const usesCanvasBackend = /\b(?:TEXT_RENDERER|CONFIG_TEXT_RENDERER)\s*\]?\s*(?::|=)\s*['"]canvas['"]/.test( source );
+
+	if ( usesGenericText ) {
+		modules.add( 'text' );
+		modules.add( usesCanvasBackend ? 'canvasText' : 'vectorText' );
+	}
+
+	if ( /\bbm\.Draw\.(?:vectorText|vectorTextWidth)\b/.test( source ) ) {
+		modules.add( 'vectorText' );
+	}
+
+	if ( /\bbm\.Draw\.(?:canvasText|canvasTextWidth)\b/.test( source ) ) {
+		modules.add( 'canvasText' );
+	}
+
+	// Line styles are option-based, so recognise the fixed preset names used in
+	// ordinary object literals and include the small extension automatically.
+	if ( /\bstyle\s*:\s*['"](?:dashed|dotted)['"]/.test( source ) ) {
+		modules.add( 'lineStyles' );
+	}
+
 	return { modules: [ ...modules ], names: [ ...names ].sort(), unknown };
 
 }
@@ -182,9 +211,10 @@ function resolveModules( names ) {
  * @param {string[]} requested Requested module names
  * @param {string|null} [outputFile=null] Game bundle destination, if any
  * @param {string} [gameSource=''] Game script to minify with the library
+ * @param {boolean} [jamMode=false] Mangle `_privateProperty` names for a jam build
  * @returns {Promise<void>}
  */
-async function build( requested, outputFile = null, gameSource = '' ) {
+async function build( requested, outputFile = null, gameSource = '', jamMode = false ) {
 
 	const names = resolveModules( requested );
 	const sources = await Promise.all(
@@ -206,13 +236,38 @@ async function build( requested, outputFile = null, gameSource = '' ) {
 		}
 	);
 
+	let outputCode = minified.code;
+
+	if ( jamMode ) {
+
+		// Only mangle deliberate private properties, leaving browser and public APIs safe.
+		const jammed = await terserMinify(
+			outputCode,
+			{
+				compress: true,
+				mangle: {
+					properties: {
+						keep_quoted: true,
+						regex: /^_/,
+					},
+				},
+				format: { comments: false },
+			}
+		);
+
+		if ( !jammed.code ) throw new Error( 'Terser did not return jam-build code.' );
+
+		outputCode = jammed.code;
+
+	}
+
 	if ( outputFile ) {
 
 		// Explicit output builds need only one ready-to-ship minified script.
 		await mkdir( dirname( outputFile ), { recursive: true } );
-		await writeFile( outputFile, minified.code );
+		await writeFile( outputFile, outputCode );
 
-		const bundleType = gameSource ? 'combined game bundle' : 'custom library bundle';
+		const bundleType = jamMode ? 'jam bundle' : gameSource ? 'combined game bundle' : 'custom library bundle';
 		console.log( `Built ${bundleType} ${outputFile}: ${names.join( ' → ' )}` );
 
 		return;
@@ -222,7 +277,7 @@ async function build( requested, outputFile = null, gameSource = '' ) {
 	// Standard library builds retain both readable and minified copies in dist.
 	await mkdir( 'dist', { recursive: true } );
 	await writeFile( 'dist/beepmicro.js', source );
-	await writeFile( 'dist/beepmicro.min.js', minified.code );
+	await writeFile( 'dist/beepmicro.min.js', outputCode );
 	console.log( `Built beepmicro: ${names.join( ' → ' )}` );
 
 }
@@ -269,12 +324,13 @@ function isOptionArgument( index, gameOptionIndex, outputOptionIndex ) {
 
 const args = process.argv.slice( 2 );
 const watchMode = args.includes( '--watch' );
+const jamMode = args.includes( '--jam' );
 const gameOptionIndex = args.indexOf( '--game' );
 const outputOptionIndex = args.indexOf( '--out' );
 const gameFile = optionValue( args, '--game' );
 const outputFile = optionValue( args, '--out' );
 const requested = args.filter(
-	( argument, index ) => argument !== '--watch' && !isOptionArgument( index, gameOptionIndex, outputOptionIndex )
+	( argument, index ) => ![ '--jam', '--watch' ].includes( argument ) && !isOptionArgument( index, gameOptionIndex, outputOptionIndex )
 );
 
 
@@ -297,9 +353,11 @@ if ( gameFile ) {
 		console.warn( `Unrecognised bm APIs (not bundled automatically): ${detected.unknown.join( ', ' )}` );
 	}
 
-	await build( detected.modules, outputFile, gameSource );
+	await build( detected.modules, outputFile, gameSource, jamMode );
 
 } else {
+
+	if ( jamMode ) throw new Error( '--jam is only available with --game.' );
 
 	if ( requested.length && !outputFile ) {
 		throw new Error( 'Custom module builds require --out so generated files do not collect in dist.' );
@@ -343,7 +401,7 @@ if ( watchMode ) {
 				const gameSource = await readFile( gameFile, 'utf8' );
 				const detected = detectGameModules( gameSource );
 
-				await build( detected.modules, outputFile, gameSource );
+				await build( detected.modules, outputFile, gameSource, jamMode );
 
 			} else {
 
