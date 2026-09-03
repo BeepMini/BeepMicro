@@ -4,9 +4,8 @@
 	 * Vector drawing and final-frame presentation.
 	 *
 	 * Artwork is first drawn to a private line canvas. The visible canvas then
-	 * receives sharp artwork followed by several blurred, screen-blended copies.
-	 * Keeping bloom above solid fills lets the light visibly spill across them while
-	 * the unblurred first pass preserves the artwork's crisp outline.
+	 * receives several blurred screen-blended copies followed by the sharp lines.
+	 * This makes glow automatic and keeps every asset visually consistent.
 	 */
 	bm.Draw = {};
 
@@ -587,14 +586,18 @@
 		const offsetY = isShaking ? bm.Util.random( -shakeAmount, shakeAmount ) * resolution : 0;
 
 		context.save();
+
 		context.globalCompositeOperation = 'source-over';
 		context.globalAlpha = 1;
 		context.filter = 'none';
+
 		context.clearRect( 0, 0, bm.Core.canvas.width, bm.Core.canvas.height );
+
 		context.translate( offsetX, offsetY );
 
 		// Draw beyond the visible edge so a shaken background does not reveal gaps.
 		context.fillStyle = background;
+
 		context.fillRect(
 			-shakeAmount,
 			-shakeAmount,
@@ -604,21 +607,27 @@
 
 		// Several blur radii create a bright close halo and a wider soft bloom.
 		context.globalCompositeOperation = 'screen';
-		context.globalAlpha = Math.min( 1, bm.CONFIG.GLOW_ALPHA * glowStrength );
+		context.globalAlpha = Math.min( 1, bm.CONFIG[ CONFIG_GLOW_ALPHA ] * glowStrength );
 
 		if ( context.globalAlpha > 0 ) {
-			for ( const blur of bm.CONFIG.GLOW_BLURS ) {
+			for ( const blur of bm.CONFIG[ CONFIG_GLOW_BLURS ] ) {
 				// Wider glow uses a square-root curve so high strengths remain attractive
 				// rather than becoming an impractically soft full-screen blur.
 				context.filter = `blur(${blur * resolution * Math.max( .2, Math.sqrt( glowStrength ) )}px)`;
+
 				context.drawImage( lineCanvas, 0, 0 );
+
 			}
+
 		}
 
+		// Draw the original artwork sharply over the glow.
 		context.filter = 'none';
 		context.globalCompositeOperation = 'source-over';
 		context.globalAlpha = 1;
+
 		context.drawImage( lineCanvas, 0, 0 );
+
 		context.restore();
 
 		// Shake is a visual effect, so it follows real render time rather than the
