@@ -1,37 +1,50 @@
 /**
- * BeepMicro's central configuration defaults.
+ * Config slots keep the build compact while preserving readable source usage.
  *
- * Change values on `bm.CONFIG` after loading BeepMicro and before starting a
- * game. Existing values are retained, so a game may also define `window.bm`
- * configuration before loading its chosen library bundle.
+ * The minifier shortens these constant names and leaves only numeric indexes.
+ */
+const CONFIG_LINE_WIDTH = 0;
+const CONFIG_CANVAS_WIDTH = 1;
+const CONFIG_CANVAS_HEIGHT = 2;
+const CONFIG_RESOLUTION = 3;
+const CONFIG_BACKGROUND = 4;
+const CONFIG_GLOW_STRENGTH = 5;
+const CONFIG_GLOW_BLUR = 6;
+const CONFIG_GLOW_ALPHA = 7;
+const CONFIG_TEXT_RENDERER = 8;
+const CONFIG_TEXT_FONT = 9;
+const CONFIG_CULL_BUFFER = 10;
+const CONFIG_ZOOM = 11;
+const CONFIG_UPDATE_RATE = 12;
+const CONFIG_MAX_UPDATES_PER_FRAME = 13;
+const CONFIG_SCREENSHOT_KEY = 14;
+
+
+/**
+ * BeepMicro's tunable values, ordered by the config constants above.
+ *
+ * Source comments remain here for editing, while compact builds contain only
+ * the array values and numeric slot accesses.
  */
 ( function( bm ) {
 
-	bm.CONFIG = {
-		/** Default sharp vector stroke thickness in screen pixels. */
-		LINE_WIDTH: 1.5,
-		/** Internal width for a canvas created by bm.init(). */
-		CANVAS_WIDTH: 640,
-		/** Internal 16:9 height for a canvas created by bm.init(). */
-		CANVAS_HEIGHT: 360,
-		/** Physical pixels used for each logical game coordinate. */
-		RESOLUTION: 2,
-		/** Background used when Draw.clear() is called without a colour. */
-		BACKGROUND: '#050816',
-		/** Normal glow multiplier; zero disables only the glow bloom. */
-		GLOW_STRENGTH: 1,
-		/** Blur radii layered together to produce the soft vector glow. */
-		GLOW_BLURS: [ 3, 9, 18 ],
-		/** Opacity of the glow layers before GLOW_STRENGTH is applied. */
-		GLOW_ALPHA: 0.6,
-		/** Fixed number of game updates run each second. */
-		UPDATE_RATE: 60,
-		/** Maximum fixed updates processed after one slow display frame. */
-		MAX_UPDATES_PER_FRAME: 5,
-		/** Keyboard code used by the optional screenshot module. */
-		SCREENSHOT_KEY: 'Digit0',
-		...bm.CONFIG,
-	};
+	bm.CONFIG = [
+		1.5, // Default sharp vector stroke thickness in screen pixels.
+		640, // Internal width for a canvas created by bm.init().
+		360, // Internal 16:9 height for a canvas created by bm.init().
+		2, // Physical pixels used for each logical game coordinate.
+		'#050816', // Background used when Draw.clear() has no colour.
+		1, // Normal glow multiplier; zero disables only the glow bloom.
+		16, // Canvas shadow-blur radius used for vector glow.
+		1, // Opacity of the additive glow stroke before GLOW_STRENGTH is applied.
+		'vector', // Text backend used by Draw.text(): 'vector' or 'canvas'.
+		'16px monospace', // Browser font used when TEXT_RENDERER is 'canvas'.
+		32, // Extra logical pixels outside the canvas allowed before culling.
+		1, // Centred world-camera scale; simulation units stay unchanged.
+		60, // Fixed number of game updates run each second.
+		5, // Maximum fixed updates processed after one slow display frame.
+		'Digit0', // Keyboard code used by the optional screenshot module.
+	];
 
 } )( window.bm = window.bm || {} );
 
@@ -67,18 +80,18 @@ const bm = window.bm = window.bm || {};
 	 *
 	 * @param {Object} [options={}] Canvas options
 	 * @param {HTMLCanvasElement} [options.canvas] Existing canvas to use
-	 * @param {number} [options.width=bm.CONFIG.CANVAS_WIDTH] Internal canvas width in pixels
-	 * @param {number} [options.height=bm.CONFIG.CANVAS_HEIGHT] Internal canvas height in pixels
-	 * @param {number} [options.resolution=bm.CONFIG.RESOLUTION] Physical pixels per game coordinate
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_CANVAS_WIDTH]] Logical canvas width in pixels
+	 * @param {number} [options.height=bm.CONFIG[CONFIG_CANVAS_HEIGHT]] Logical canvas height in pixels
+	 * @param {number} [options.resolution=bm.CONFIG[CONFIG_RESOLUTION]] Physical pixels per logical coordinate
 	 * @param {HTMLElement} [options.container=document.body] Parent for a new canvas
 	 * @returns {HTMLCanvasElement} The active game canvas
 	 */
 	bm.init = function( options = {} ) {
 
 		const suppliedCanvas = options.canvas;
-		const logicalWidth = options.width ?? ( suppliedCanvas ? suppliedCanvas.width : bm.CONFIG.CANVAS_WIDTH );
-		const logicalHeight = options.height ?? ( suppliedCanvas ? suppliedCanvas.height : bm.CONFIG.CANVAS_HEIGHT );
-		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG.RESOLUTION ) || 1 );
+		const logicalWidth = options.width ?? ( suppliedCanvas ? suppliedCanvas.width : bm.CONFIG[ CONFIG_CANVAS_WIDTH ] );
+		const logicalHeight = options.height ?? ( suppliedCanvas ? suppliedCanvas.height : bm.CONFIG[ CONFIG_CANVAS_HEIGHT ] );
+		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG[ CONFIG_RESOLUTION ] ) || 1 );
 
 		canvas = suppliedCanvas || document.createElement( 'canvas' );
 
@@ -135,7 +148,7 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Start BeepMicro's fixed-update, display-synchronised render loop.
 	 *
-	 * Updates run in steady slices at CONFIG.UPDATE_RATE (60 by default), while
+	 * Updates run in steady slices at CONFIG_UPDATE_RATE (60 by default), while
 	 * rendering runs once per display refresh. This keeps game logic, movement,
 	 * and collision consistent even when an individual display frame fluctuates.
 	 * The renderer is optional because a game may choose to draw manually.
@@ -168,6 +181,7 @@ const bm = window.bm = window.bm || {};
 
 	};
 
+
 	/**
 	 * Convert a pointer event into the canvas's internal coordinate system.
 	 *
@@ -175,15 +189,21 @@ const bm = window.bm = window.bm || {};
 	 * This conversion keeps game pointer coordinates accurate in either case.
 	 *
 	 * @param {MouseEvent|PointerEvent} event Browser pointer event
+	 * @param {boolean} [screen=false] Return fixed screen coordinates without camera zoom
 	 * @returns {{x:number, y:number}} Logical game position
 	 */
-	bm.pointerPosition = function( event ) {
+	bm.pointerPosition = function( event, screen = false ) {
 
 		const bounds = canvas.getBoundingClientRect();
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const x = ( event.clientX - bounds.left ) * bm.Core.width / bounds.width;
+		const y = ( event.clientY - bounds.top ) * bm.Core.height / bounds.height;
 
 		return {
-			x: ( event.clientX - bounds.left ) * bm.Core.width / bounds.width,
-			y: ( event.clientY - bounds.top ) * bm.Core.height / bounds.height,
+			// Rendering zooms around the logical canvas centre, so input must perform
+			// the inverse transform before game code receives its usual coordinates.
+			x: ( x - bm.Core.width / 2 ) / zoom + bm.Core.width / 2,
+			y: ( y - bm.Core.height / 2 ) / zoom + bm.Core.height / 2,
 		};
 
 	};
@@ -203,8 +223,8 @@ const bm = window.bm = window.bm || {};
 		// Cap elapsed real time so returning to a paused tab cannot create a long
 		// catch-up loop. The update cap below also protects slower devices.
 		const elapsedTime = Math.min( ( now - previousTime ) / 1000, 0.1 );
-		const fixedDeltaTime = 1 / bm.CONFIG.UPDATE_RATE;
-		const maximumUpdates = bm.CONFIG.MAX_UPDATES_PER_FRAME;
+		const fixedDeltaTime = 1 / bm.CONFIG[ CONFIG_UPDATE_RATE ];
+		const maximumUpdates = bm.CONFIG[ CONFIG_MAX_UPDATES_PER_FRAME ];
 		let updateCount = 0;
 
 		previousTime = now;
@@ -249,7 +269,15 @@ const bm = window.bm = window.bm || {};
 	 * This stays outside core because a jam build normally does not need browser
 	 * download code, while the complete BeepMicro bundle can still include it.
 	 */
-	/** Download the current visible game canvas as a timestamped PNG image. */
+	/**
+	 * Download the current visible game canvas as a timestamped PNG image.
+	 *
+	 * The downloaded file uses the physical canvas resolution, so it benefits
+	 * from an optional higher `CONFIG_RESOLUTION` setting.
+	 *
+	 * @param {string} [filename] Optional filename, including extension
+	 * @returns {void}
+	 */
 	bm.screenshot = function( filename ) {
 
 		const canvas = bm.Core.canvas;
@@ -278,18 +306,24 @@ const bm = window.bm = window.bm || {};
 	};
 
 
-	/** Capture one screenshot when the configured key is pressed outside key-repeat. */
-	window.addEventListener(
-		'keydown',
-		event => {
+	/**
+	 * Capture one screenshot when the configured key is pressed outside key-repeat.
+	 *
+	 * @param {KeyboardEvent} event Browser keyboard event
+	 * @returns {void}
+	 * @private
+	 */
+	function handleScreenshotKey( event ) {
 
-			if ( event.code !== bm.CONFIG.SCREENSHOT_KEY || event.repeat ) return;
+		if ( event.code !== bm.CONFIG[ CONFIG_SCREENSHOT_KEY ] || event.repeat ) return;
 
-			event.preventDefault();
-			bm.screenshot();
+		event.preventDefault();
+		bm.screenshot();
 
-		}
-	);
+	}
+
+
+	window.addEventListener( 'keydown', handleScreenshotKey );
 
 } )( bm );
 
@@ -406,16 +440,12 @@ const bm = window.bm = window.bm || {};
 ( function( bm ) {
 
 	/**
-	 * Namespace for native vector asset support.
-	 */
-	bm.Assets = {};
-
-
-	/**
 	 * Create a native BeepMicro vector asset.
 	 *
-	 * A path is an array of integer `[x, y]` points. Assets may contain one or
-	 * more paths, use any coordinate range, and rotate around their origin.
+	 * A path starts with an integer `[x, y]` point. Later `[x, y]` entries draw
+	 * straight lines, while `[controlX, controlY, endX, endY]` entries draw
+	 * compact quadratic Bezier curves. Assets may contain one or more paths, use
+	 * any coordinate range, and rotate around their origin.
 	 *
 	 * @param {number[][][]} paths Vector paths
 	 * @param {number} [originX=0] Horizontal registration point
@@ -424,10 +454,26 @@ const bm = window.bm = window.bm || {};
 	 */
 	bm.asset = function( paths, originX = 0, originY = 0 ) {
 
+		let radius = 0;
+
+		// A rotation-safe radius is calculated once, allowing the renderer to skip
+		// an off-screen asset without inspecting every point on every frame.
+		for ( const path of paths ) {
+			for ( const segment of path ) {
+				// A quadratic curve is contained by its endpoint-control polygon, so
+				// including its handle keeps culling safe without extra curve math.
+				radius = Math.max( radius, Math.hypot( segment[ 0 ] - originX, segment[ 1 ] - originY ) );
+				if ( segment.length === 4 ) {
+					radius = Math.max( radius, Math.hypot( segment[ 2 ] - originX, segment[ 3 ] - originY ) );
+				}
+			}
+		}
+
 		return {
 			paths,
 			originX,
 			originY,
+			radius,
 		};
 
 	};
@@ -447,11 +493,20 @@ const bm = window.bm = window.bm || {};
 	bm.Shapes = {};
 
 
-	/** A reusable one-point asset, useful for dot particles. */
+	/**
+	 * A reusable one-point asset, useful for dot particles.
+	 *
+	 * @type {Object}
+	 */
 	bm.Shapes.dot = bm.asset( [ [ [ 0, 0 ] ] ] );
 
 
-	/** Create a centred vector line. */
+	/**
+	 * Create a centred vector line.
+	 *
+	 * @param {number} [length=1] Full line length
+	 * @returns {Object} Native vector asset
+	 */
 	bm.Shapes.line = function( length = 1 ) {
 
 		const halfLength = length / 2;
@@ -461,7 +516,12 @@ const bm = window.bm = window.bm || {};
 	};
 
 
-	/** Create a centred outlined square. */
+	/**
+	 * Create a centred outlined square.
+	 *
+	 * @param {number} [size=1] Full side length
+	 * @returns {Object} Native vector asset
+	 */
 	bm.Shapes.square = function( size = 1 ) {
 
 		const halfSize = size / 2;
@@ -477,7 +537,12 @@ const bm = window.bm = window.bm || {};
 	};
 
 
-	/** Create a centred cross from two short vector lines. */
+	/**
+	 * Create a centred cross from two short vector lines.
+	 *
+	 * @param {number} [size=1] Full line length in both directions
+	 * @returns {Object} Native vector asset
+	 */
 	bm.Shapes.cross = function( size = 1 ) {
 
 		const halfSize = size / 2;
@@ -503,15 +568,824 @@ const bm = window.bm = window.bm || {};
 		const points = [];
 		const count = Math.max( 3, Math.floor( sides ) || 3 );
 
-		for ( let index = 0; index <= count; index++ ) {
+		for ( let index = 0; index < count; index++ ) {
 			const pointAngle = angle + index / count * Math.PI * 2;
 
 			points.push( [ Math.cos( pointAngle ) * radius, Math.sin( pointAngle ) * radius ] );
 		}
 
+		// Reuse the original values rather than recalculating at 2π. That avoids a
+		// microscopic floating-point gap, which can otherwise show in thin outlines.
+		points.push( [ ...points[ 0 ] ] );
+
 		return bm.asset( [ points ] );
 
 	};
+
+} )( bm );
+
+
+( function( bm ) {
+
+	/**
+	 * Vector drawing and final-frame presentation.
+	 *
+	 * Artwork is drawn once to a private line canvas. Each stroke creates its own
+	 * additive Canvas shadow glow before its crisp line is added on top. This keeps
+	 * the final presentation pass tiny while leaving solid fills clean and sharp.
+	 */
+	bm.Draw = {};
+
+	let lineCanvas;
+	let lineContext;
+	let lineResolution = 0;
+	let background = bm.CONFIG[ CONFIG_BACKGROUND ];
+	let shakeAmount = 0;
+	let shakeRemaining = 0;
+	let glowStrength = bm.CONFIG[ CONFIG_GLOW_STRENGTH ];
+	let glowTransition = null;
+	let glowPulse = null;
+	let drawAlpha = 1;
+	let alphaTransition = null;
+
+
+	/**
+	 * Shake the final rendered frame for a short time.
+	 *
+	 * @param {number} [amount=6] Maximum displacement in screen pixels
+	 * @param {number} [duration=0.18] Shake duration in seconds
+	 * @returns {void}
+	 */
+	bm.shake = function( amount = 6, duration = 0.18 ) {
+
+		// Retain the stronger of overlapping shakes instead of weakening it.
+		shakeAmount = Math.max( shakeAmount, amount );
+		shakeRemaining = Math.max( shakeRemaining, duration );
+
+	};
+
+
+	/**
+	 * Smoothly change the global glow intensity.
+	 *
+	 * Strength 1 uses the configured blur and opacity values; values above 1 make
+	 * glow brighter and wider, while 0 removes the bloom without hiding lines.
+	 *
+	 * @param {number} strength Desired glow multiplier
+	 * @param {number} [duration=0] Transition time in seconds
+	 * @returns {void}
+	 */
+	bm.setGlow = function( strength, duration = 0 ) {
+
+		const target = normaliseGlowStrength( strength );
+
+		glowPulse = null;
+
+		if ( duration <= 0 ) {
+			glowStrength = target;
+			glowTransition = null;
+			return;
+		}
+
+		glowTransition = {
+			from: glowStrength,
+			to: target,
+			duration,
+			elapsed: 0,
+		};
+
+	};
+
+
+	/**
+	 * Set the opacity used by all subsequently drawn vectors.
+	 *
+	 * Individual draw options still work: their `alpha` is multiplied by this
+	 * value. This makes whole-scene fades possible without changing each asset.
+	 *
+	 * @param {number} alpha Global opacity from 0 to 1
+	 * @param {number} [duration=0] Transition time in seconds
+	 * @returns {void}
+	 */
+	bm.setAlpha = function( alpha, duration = 0 ) {
+
+		const target = normaliseAlpha( alpha );
+
+		if ( duration <= 0 ) {
+			drawAlpha = target;
+			alphaTransition = null;
+			return;
+		}
+
+		alphaTransition = {
+			from: drawAlpha,
+			to: target,
+			duration,
+			elapsed: 0,
+		};
+
+	};
+
+
+	/**
+	 * Create one complete glow pulse, returning to the configured default amount.
+	 *
+	 * The duration covers the whole effect: the first half rises from the current
+	 * strength to the peak, and the second half eases back to GLOW_STRENGTH.
+	 *
+	 * @param {number} strength Peak glow multiplier
+	 * @param {number} [duration=1] Total pulse time in seconds
+	 * @returns {void}
+	 */
+	bm.pulseGlow = function( strength, duration = 1 ) {
+
+		glowTransition = null;
+
+		if ( duration <= 0 ) {
+			glowStrength = normaliseGlowStrength( strength );
+			glowPulse = null;
+			return;
+		}
+
+		glowPulse = {
+			from: glowStrength,
+			peak: normaliseGlowStrength( strength ),
+			duration,
+			elapsed: 0,
+		};
+
+	};
+
+
+	/**
+	 * Return a safe non-negative glow multiplier.
+	 *
+	 * @param {number} strength Requested glow strength
+	 * @returns {number} Safe glow strength
+	 * @private
+	 */
+	function normaliseGlowStrength( strength ) {
+
+		return Math.max( 0, Number( strength ) || 0 );
+
+	}
+
+
+	/**
+	 * Return a safe opacity value without allowing invisible negative drawing.
+	 *
+	 * @param {number} alpha Requested opacity
+	 * @returns {number} Opacity constrained from 0 to 1
+	 * @private
+	 */
+	function normaliseAlpha( alpha ) {
+
+		return bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
+
+	}
+
+
+	/**
+	 * Interpolate an animation amount without a sharp start or end.
+	 *
+	 * @param {number} amount Linear animation progress
+	 * @returns {number} Smooth progress constrained from 0 to 1
+	 * @private
+	 */
+	function easeGlow( amount ) {
+
+		const value = bm.Util.clamp( amount, 0, 1 );
+
+		return value * value * ( 3 - 2 * value );
+
+	}
+
+
+	/**
+	 * Interpolate two glow values without requiring the optional math module.
+	 *
+	 * @param {number} from Starting value
+	 * @param {number} to Ending value
+	 * @param {number} amount Interpolation progress
+	 * @returns {number} Interpolated value
+	 * @private
+	 */
+	function lerpGlow( from, to, amount ) {
+
+		return from + ( to - from ) * amount;
+
+	}
+
+
+	/**
+	 * Advance a requested glow transition using real display-frame time.
+	 *
+	 * @param {number} deltaTime Elapsed display-frame time in seconds
+	 * @returns {void}
+	 * @private
+	 */
+	function updateGlow( deltaTime ) {
+
+		if ( glowTransition ) {
+			glowTransition.elapsed += deltaTime;
+			const amount = easeGlow( glowTransition.elapsed / glowTransition.duration );
+
+			glowStrength = lerpGlow( glowTransition.from, glowTransition.to, amount );
+
+			if ( amount === 1 ) glowTransition = null;
+		}
+
+		if ( glowPulse ) {
+			glowPulse.elapsed += deltaTime;
+			const halfDuration = glowPulse.duration / 2;
+			const isRising = glowPulse.elapsed <= halfDuration;
+			const phaseAmount = isRising
+				? easeGlow( glowPulse.elapsed / halfDuration )
+				: easeGlow( ( glowPulse.elapsed - halfDuration ) / halfDuration );
+
+			glowStrength = isRising
+				? lerpGlow( glowPulse.from, glowPulse.peak, phaseAmount )
+				: lerpGlow( glowPulse.peak, bm.CONFIG[ CONFIG_GLOW_STRENGTH ], phaseAmount );
+
+			if ( glowPulse.elapsed >= glowPulse.duration ) {
+				glowStrength = bm.CONFIG[ CONFIG_GLOW_STRENGTH ];
+				glowPulse = null;
+			}
+		}
+
+	}
+
+
+	/**
+	 * Advance a requested global-opacity transition using display-frame time.
+	 *
+	 * @param {number} deltaTime Elapsed display-frame time in seconds
+	 * @returns {void}
+	 * @private
+	 */
+	function updateAlpha( deltaTime ) {
+
+		if ( !alphaTransition ) return;
+
+		alphaTransition.elapsed += deltaTime;
+		const amount = easeGlow( alphaTransition.elapsed / alphaTransition.duration );
+
+		drawAlpha = lerpGlow( alphaTransition.from, alphaTransition.to, amount );
+
+		if ( amount === 1 ) alphaTransition = null;
+
+	}
+
+
+	/**
+	 * Create or resize the off-screen vector layer to match the game canvas.
+	 *
+	 * @returns {CanvasRenderingContext2D} Context used for vector commands
+	 * @private
+	 */
+	function ensureLineLayer( screen = false ) {
+
+		const canvas = bm.Core.canvas;
+		const resolution = bm.Core.resolution || 1;
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+
+		if ( !lineCanvas ) {
+			lineCanvas = document.createElement( 'canvas' );
+		}
+
+		if ( lineCanvas.width !== canvas.width || lineCanvas.height !== canvas.height || lineResolution !== resolution ) {
+
+			lineCanvas.width = canvas.width;
+			lineCanvas.height = canvas.height;
+			lineContext = lineCanvas.getContext( '2d' );
+			lineContext.lineCap = 'round';
+			lineContext.lineJoin = 'round';
+			lineResolution = resolution;
+
+		}
+
+		// Screen-space drawing skips the world-camera transform for fixed UI.
+		lineContext.setTransform(
+			resolution * zoom,
+			0,
+			0,
+			resolution * zoom,
+			canvas.width * ( 1 - zoom ) / 2,
+			canvas.height * ( 1 - zoom ) / 2
+		);
+
+		return lineContext;
+
+	}
+
+
+	/**
+	 * Clear the private vector layer and set the next frame's background colour.
+	 *
+	 * @param {string} [colour=bm.CONFIG[CONFIG_BACKGROUND]] CSS background colour
+	 * @returns {void}
+	 */
+	bm.Draw.clear = function( colour = bm.CONFIG[ CONFIG_BACKGROUND ] ) {
+
+		const context = ensureLineLayer();
+
+		background = colour;
+		context.save();
+		context.setTransform( 1, 0, 0, 1, 0, 0 );
+		context.clearRect( 0, 0, lineCanvas.width, lineCanvas.height );
+		context.restore();
+
+	};
+
+
+	/**
+	 * Save and configure a context for drawing one vector primitive.
+	 *
+	 * Keeping the common stroke state here makes assets, lines and circles behave
+	 * consistently. The caller must restore the context once its drawing is done.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target line-layer context
+	 * @param {Object} options Vector draw options
+	 * @param {string} [options.colour='#ffffff'] Stroke colour
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Stroke width in pixels
+	 * @param {number} [options.alpha=1] Opacity from 0 to 1
+	 * @param {boolean} [options.additive=false] Use lighter blend mode for the crisp stroke
+	 * @returns {void}
+	 * @private
+	 */
+	function prepareLineContext( context, options ) {
+
+		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+
+		context.save();
+		context.strokeStyle = options.colour || '#ffffff';
+		// Camera zoom changes world geometry, but vector strokes retain their
+		// configured screen-pixel thickness just as they do for asset scaling.
+		context.lineWidth = ( options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ] ) / zoom;
+		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
+		// Fills must remain normal. The glow and final sharp-stroke passes choose
+		// their individual blend modes after any fill has been painted.
+		context.globalCompositeOperation = 'source-over';
+
+	}
+
+
+	/**
+	 * Paint one Canvas drawing operation's shadow glow and then its crisp version.
+	 *
+	 * Canvas shadows are generated as the stroke is drawn, eliminating the old
+	 * full-canvas blur passes. It is shared by paths, dots, and browser text so
+	 * their glow state cannot drift apart. The glow pass is always additive;
+	 * `additive` only changes the final crisp operation.
+	 *
+	 * @param {CanvasRenderingContext2D} context Configured vector-layer context
+	 * @param {Object} options Original vector draw options
+	 * @param {string|CanvasGradient|CanvasPattern} colour Default glow colour
+	 * @param {Function} draw Canvas operation to perform for each pass
+	 * @returns {void}
+	 * @private
+	 */
+	function drawWithGlow( context, options, colour, draw ) {
+
+		const alpha = context.globalAlpha;
+		const glowAmount = alpha * bm.CONFIG[ CONFIG_GLOW_ALPHA ] * glowStrength;
+		// Omitted glow follows the line colour; a CSS colour overrides only the
+		// shadow, while false is useful for quiet HUD and background artwork.
+		if ( options.glow !== false && glowAmount > 0 ) {
+			context.globalCompositeOperation = 'lighter';
+			context.shadowColor = options.glow || colour;
+			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
+
+			// Canvas clamps alpha at one. Repeating only the glow pass lets strengths
+			// above one become brighter as well as wider without affecting crisp art.
+			for ( let amount = glowAmount; amount > 0; amount-- ) {
+				context.globalAlpha = Math.min( 1, amount );
+				draw();
+			}
+		}
+
+		context.shadowBlur = 0;
+		context.shadowColor = 'transparent';
+		context.globalAlpha = alpha;
+		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
+		draw();
+
+	}
+
+
+	/**
+	 * Return whether a logical rectangular area overlaps the visible canvas.
+	 *
+	 * A small configurable margin avoids popping when fast objects approach an
+	 * edge, while making off-screen draw calls nearly free.
+	 *
+	 * @param {number} left Left edge in logical coordinates
+	 * @param {number} top Top edge in logical coordinates
+	 * @param {number} right Right edge in logical coordinates
+	 * @param {number} bottom Bottom edge in logical coordinates
+	 * @returns {boolean} True when the area should be drawn
+	 * @private
+	 */
+	function isVisible( left, top, right, bottom, screen = false ) {
+
+		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
+		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const halfWidth = bm.Core.width / zoom / 2;
+		const halfHeight = bm.Core.height / zoom / 2;
+		const centreX = bm.Core.width / 2;
+		const centreY = bm.Core.height / 2;
+
+		return right >= centreX - halfWidth - buffer && bottom >= centreY - halfHeight - buffer
+			&& left <= centreX + halfWidth + buffer && top <= centreY + halfHeight + buffer;
+
+	}
+
+
+	/**
+	 * Provide optional renderer modules with the private crisp-line context.
+	 *
+	 * The leading underscore marks these helpers as internal build-module glue,
+	 * rather than stable game-facing APIs.
+	 *
+	 * @returns {CanvasRenderingContext2D} Active line-layer context
+	 * @private
+	 */
+	bm.Draw._getLineContext = function( options = {} ) {
+
+		return ensureLineLayer( options.screen );
+
+	};
+
+
+	/**
+	 * Apply the standard vector colour, alpha and blend settings to a context.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target line-layer context
+	 * @param {Object} options Standard draw options
+	 * @returns {void}
+	 * @private
+	 */
+	bm.Draw._prepareLineContext = prepareLineContext;
+	bm.Draw._drawWithGlow = drawWithGlow;
+
+
+	/**
+	 * Draw a native vector asset.
+	 *
+	 * @param {Object} asset Asset created by bm.asset()
+	 * @param {number} x World horizontal position
+	 * @param {number} y World vertical position
+	 * @param {Object} [options={}] Draw options
+	 * @param {number} [options.scale=1] Asset scale
+	 * @param {number} [options.angle=0] Rotation in radians
+	 * @param {string} [options.colour='#ffffff'] Stroke colour
+	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Screen-pixel stroke width
+	 * @param {number} [options.alpha=1] Opacity from 0 to 1
+	 * @param {string} [options.fill] Fill colour for closed paths
+	 * @param {boolean} [options.forceFill=false] Fill open paths by closing them visually
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
+	 * @returns {void}
+	 */
+	bm.Draw.asset = function( asset, x, y, options = {} ) {
+
+		const scale = options.scale || 1;
+		// Hand-authored asset objects without the cached radius stay drawable.
+		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale );
+
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
+
+		const context = ensureLineLayer( options.screen );
+
+		prepareLineContext( context, options );
+		context.translate( x, y );
+		context.rotate( options.angle || 0 );
+		context.scale( scale, scale );
+		context.translate( -asset.originX, -asset.originY );
+
+		// Canvas scales line width with coordinates. Divide to keep pixel width fixed.
+		context.lineWidth /= Math.abs( scale );
+
+		strokePaths( context, asset.paths, options.fill, options.forceFill, options );
+
+		context.restore();
+
+	};
+
+
+	/**
+	 * Draw all valid paths using the supplied current canvas state.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target context
+	 * @param {number[][][]} paths Vector paths with straight or quadratic segments
+	 * @param {string} [fill] Optional fill colour for closed paths
+	 * @param {boolean} [forceFill=false] Fill open paths by closing them visually
+	 * @param {Object} options Original vector draw options
+	 * @returns {void}
+	 * @private
+	 */
+	function strokePaths( context, paths, fill, forceFill = false, options = {} ) {
+
+		for ( const path of paths ) {
+
+			// Empty paths intentionally draw nothing, which is useful for space glyphs.
+			if ( path.length === 0 ) continue;
+
+			if ( path.length === 1 ) {
+				// Canvas does not reliably display a zero-length stroke. Draw a filled
+				// round dot instead, with a diameter 1.5× the active line width. This
+				// keeps punctuation clear at small font sizes and dots easy to see.
+				const dotWidth = context.lineWidth * 1.5;
+
+				context.beginPath();
+				context.arc( path[ 0 ][ 0 ], path[ 0 ][ 1 ], dotWidth / 2, 0, Math.PI * 2 );
+				// A dot represents a zero-length stroke, so it must retain the stroke
+				// colour even when its containing asset uses a separate fill colour.
+				// This also keeps dots visible on force-filled assets.
+				context.fillStyle = context.strokeStyle;
+				drawWithGlow( context, options, context.fillStyle, () => context.fill() );
+				continue;
+			}
+
+			context.beginPath();
+			context.moveTo( path[ 0 ][ 0 ], path[ 0 ][ 1 ] );
+
+			for ( let index = 1; index < path.length; index++ ) {
+				const segment = path[ index ];
+
+				if ( segment.length === 4 ) {
+					context.quadraticCurveTo( segment[ 0 ], segment[ 1 ], segment[ 2 ], segment[ 3 ] );
+				} else {
+					context.lineTo( segment[ 0 ], segment[ 1 ] );
+				}
+			}
+
+			const firstPoint = path[ 0 ];
+			const lastPoint = path[ path.length - 1 ];
+			const lastX = lastPoint.length === 4 ? lastPoint[ 2 ] : lastPoint[ 0 ];
+			const lastY = lastPoint.length === 4 ? lastPoint[ 3 ] : lastPoint[ 1 ];
+			const isClosed = Math.abs( firstPoint[ 0 ] - lastX ) < .0001
+				&& Math.abs( firstPoint[ 1 ] - lastY ) < .0001;
+
+			// Open artwork normally stays open. forceFill deliberately closes only the
+			// filled area, leaving the original stroke path unchanged.
+			if ( fill && ( isClosed || forceFill ) ) {
+				// A preceding additive crisp stroke must never affect this path's fill.
+				context.globalCompositeOperation = 'source-over';
+				context.fillStyle = fill;
+				context.fill();
+			}
+
+			drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+
+		}
+
+	}
+
+
+	/**
+	 * Draw a line primitive into the glowing vector layer.
+	 *
+	 * @param {number} x1 Line start horizontal position
+	 * @param {number} y1 Line start vertical position
+	 * @param {number} x2 Line end horizontal position
+	 * @param {number} y2 Line end vertical position
+	 * @param {Object} [options={}] Stroke options
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @returns {void}
+	 */
+	bm.Draw.line = function( x1, y1, x2, y2, options = {} ) {
+
+		if ( !isVisible( Math.min( x1, x2 ), Math.min( y1, y2 ), Math.max( x1, x2 ), Math.max( y1, y2 ), options.screen ) ) return;
+
+		const context = ensureLineLayer( options.screen );
+
+		prepareLineContext( context, options );
+		context.beginPath();
+		context.moveTo( x1, y1 );
+		context.lineTo( x2, y2 );
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+		context.restore();
+
+	};
+
+
+	/**
+	 * Draw a quadratic Bezier curve into the glowing vector layer.
+	 *
+	 * The control point pulls the otherwise straight line towards itself. Curves
+	 * share line options, zoom, culling, screen-space UI drawing, and glow with
+	 * `bm.Draw.line()`. The whole curve remains within the three supplied points,
+	 * so their bounding box is a safe and compact culling bound.
+	 *
+	 * @param {number} x1 Curve start horizontal position
+	 * @param {number} y1 Curve start vertical position
+	 * @param {number} controlX Horizontal control-point position
+	 * @param {number} controlY Vertical control-point position
+	 * @param {number} x2 Curve end horizontal position
+	 * @param {number} y2 Curve end vertical position
+	 * @param {Object} [options={}] Stroke options accepted by bm.Draw.line()
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @returns {void}
+	 */
+	bm.Draw.curve = function( x1, y1, controlX, controlY, x2, y2, options = {} ) {
+
+		if ( !isVisible(
+			Math.min( x1, controlX, x2 ),
+			Math.min( y1, controlY, y2 ),
+			Math.max( x1, controlX, x2 ),
+			Math.max( y1, controlY, y2 ),
+			options.screen
+		) ) return;
+
+		const context = ensureLineLayer( options.screen );
+
+		prepareLineContext( context, options );
+		context.beginPath();
+		context.moveTo( x1, y1 );
+		context.quadraticCurveTo( controlX, controlY, x2, y2 );
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+		context.restore();
+
+	};
+
+
+	/**
+	 * Draw a circle primitive into the glowing vector layer.
+	 *
+	 * @param {number} x Circle centre horizontal position
+	 * @param {number} y Circle centre vertical position
+	 * @param {number} radius Circle radius
+	 * @param {Object} [options={}] Stroke options
+	 * @param {string} [options.fill] Interior fill colour
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @returns {void}
+	 */
+	bm.Draw.circle = function( x, y, radius, options = {} ) {
+
+		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
+
+		const context = ensureLineLayer( options.screen );
+
+		prepareLineContext( context, options );
+		context.beginPath();
+		context.arc( x, y, radius, 0, Math.PI * 2 );
+
+		if ( options.fill ) {
+			context.fillStyle = options.fill;
+			context.fill();
+		}
+
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+		context.restore();
+
+	};
+
+
+	/**
+	 * Present the completed vector layer and its solid background to the canvas.
+	 *
+	 * @returns {void}
+	 */
+	bm.Draw.present = function() {
+
+		if ( !lineCanvas ) return;
+
+		const context = bm.Core.ctx;
+		const resolution = bm.Core.resolution || 1;
+
+		updateGlow( bm.Core.renderDeltaTime || 0 );
+		updateAlpha( bm.Core.renderDeltaTime || 0 );
+
+		const isShaking = shakeRemaining > 0;
+		const offsetX = isShaking ? bm.Util.random( -shakeAmount, shakeAmount ) * resolution : 0;
+		const offsetY = isShaking ? bm.Util.random( -shakeAmount, shakeAmount ) * resolution : 0;
+
+		context.save();
+
+		context.globalCompositeOperation = 'source-over';
+		context.globalAlpha = 1;
+		context.filter = 'none';
+
+		context.clearRect( 0, 0, bm.Core.canvas.width, bm.Core.canvas.height );
+
+		context.translate( offsetX, offsetY );
+
+		// Draw beyond the visible edge so a shaken background does not reveal gaps.
+		context.fillStyle = background;
+
+		context.fillRect(
+			-shakeAmount,
+			-shakeAmount,
+			bm.Core.canvas.width + shakeAmount * 2,
+			bm.Core.canvas.height + shakeAmount * 2
+		);
+
+		// Glow has already been created while each vector was stroked, so presenting
+		// a frame is now one direct copy rather than several full-canvas blur passes.
+		context.filter = 'none';
+		context.globalCompositeOperation = 'source-over';
+		context.globalAlpha = 1;
+
+		context.drawImage( lineCanvas, 0, 0 );
+
+		context.restore();
+
+		// Shake is a visual effect, so it follows real render time rather than the
+		// fixed game-update clock. This keeps it the same duration on 60Hz and 120Hz displays.
+		shakeRemaining = Math.max( 0, shakeRemaining - ( bm.Core.renderDeltaTime || 0 ) );
+
+		if ( !shakeRemaining ) {
+			shakeAmount = 0;
+		}
+
+	};
+
+} )( bm );
+
+
+( function( bm ) {
+
+	const DASH_LENGTH = 8;
+	const DASH_GAP = 5.5;
+	const DOT_LENGTH = .01;
+	const DOT_GAP = 4.5;
+
+
+	/**
+	 * Apply one fixed arcade-style line pattern to a renderer context.
+	 *
+	 * Dash values scale with stroke width, then divide by object and camera scale
+	 * so their finished on-screen proportions match the finished line width.
+	 *
+	 * @param {CanvasRenderingContext2D} context Target vector context
+	 * @param {string} style Requested preset name
+	 * @param {number} [scale=1] Combined asset and camera scale
+	 * @param {number} [width=bm.CONFIG[CONFIG_LINE_WIDTH]] Requested line width
+	 * @returns {void}
+	 * @private
+	 */
+	function applyStyle( context, style, scale = 1, width = bm.CONFIG[ CONFIG_LINE_WIDTH ] ) {
+
+		const size = Math.max( .0001, Math.abs( scale ) || 1 );
+		const widthScale = Math.max( .1, Number( width ) || 0 ) / bm.CONFIG[ CONFIG_LINE_WIDTH ];
+		let pattern = [];
+
+		if ( style === 'dashed' ) pattern = [ DASH_LENGTH * widthScale / size, DASH_GAP * widthScale / size ];
+		if ( style === 'dotted' ) pattern = [ DOT_LENGTH * widthScale / size, DOT_GAP * widthScale / size ];
+
+		context.setLineDash( pattern );
+
+	}
+
+
+	/**
+	 * Add a line-style wrapper to one renderer primitive.
+	 *
+	 * The renderer saves and restores its own state, so this outer save preserves
+	 * the preset only for the one draw call without changing later artwork.
+	 *
+	 * @param {string} method Draw method to extend
+	 * @param {number} optionsIndex Argument index containing draw options
+	 * @param {boolean} [scalesAsset=false] Whether this method scales its paths
+	 * @returns {void}
+	 * @private
+	 */
+	function addStyleSupport( method, optionsIndex, scalesAsset = false ) {
+
+		const draw = bm.Draw[ method ];
+
+		bm.Draw[ method ] = function( ...args ) {
+
+			const options = args[ optionsIndex ] || {};
+			const style = options.style || 'solid';
+
+			if ( style === 'solid' ) return draw( ...args );
+
+			const context = bm.Draw._getLineContext( options );
+			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+			const scale = ( scalesAsset ? options.scale || 1 : 1 ) * zoom;
+			const width = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
+
+			context.save();
+			applyStyle( context, style, scale, width );
+
+			const result = draw( ...args );
+
+			context.restore();
+
+			return result;
+
+		};
+
+	}
+
+
+	// Asset options are fourth; primitive options follow their coordinate arguments.
+	addStyleSupport( 'asset', 3, true );
+	addStyleSupport( 'line', 4 );
+	addStyleSupport( 'curve', 6 );
+	addStyleSupport( 'circle', 3 );
 
 } )( bm );
 
@@ -548,11 +1422,19 @@ const bm = window.bm = window.bm || {};
 		let maximumY = -Infinity;
 
 		for ( const path of glyph.paths ) {
-			for ( const point of path ) {
-				minimumX = Math.min( minimumX, point[ 0 ] );
-				minimumY = Math.min( minimumY, point[ 1 ] );
-				maximumX = Math.max( maximumX, point[ 0 ] );
-				maximumY = Math.max( maximumY, point[ 1 ] );
+			for ( const segment of path ) {
+				// Quadratic curves stay inside their endpoint-control polygon, making
+				// this conservative measurement reliable for layout and alignment.
+				minimumX = Math.min( minimumX, segment[ 0 ] );
+				minimumY = Math.min( minimumY, segment[ 1 ] );
+				maximumX = Math.max( maximumX, segment[ 0 ] );
+				maximumY = Math.max( maximumY, segment[ 1 ] );
+				if ( segment.length === 4 ) {
+					minimumX = Math.min( minimumX, segment[ 2 ] );
+					minimumY = Math.min( minimumY, segment[ 3 ] );
+					maximumX = Math.max( maximumX, segment[ 2 ] );
+					maximumY = Math.max( maximumY, segment[ 3 ] );
+				}
 			}
 		}
 
@@ -1971,353 +2853,13 @@ const bm = window.bm = window.bm || {};
 ( function( bm ) {
 
 	/**
-	 * Vector drawing and final-frame presentation.
+	 * Measure the unscaled advance width of one vector text line.
 	 *
-	 * Artwork is first drawn to a private line canvas. The visible canvas then
-	 * receives several blurred screen-blended copies followed by the sharp lines.
-	 * This makes glow automatic and keeps every asset visually consistent.
-	 */
-	bm.Draw = {};
-
-	let lineCanvas;
-	let lineContext;
-	let lineResolution = 0;
-	let background = bm.CONFIG.BACKGROUND;
-	let shakeAmount = 0;
-	let shakeRemaining = 0;
-	let glowStrength = bm.CONFIG.GLOW_STRENGTH;
-	let glowTransition = null;
-	let glowPulse = null;
-	let drawAlpha = 1;
-	let alphaTransition = null;
-
-
-	/**
-	 * Shake the final rendered frame for a short time.
-	 *
-	 * @param {number} [amount=6] Maximum displacement in screen pixels
-	 * @param {number} [duration=0.18] Shake duration in seconds
-	 * @returns {void}
-	 */
-	bm.shake = function( amount = 6, duration = 0.18 ) {
-
-		// Retain the stronger of overlapping shakes instead of weakening it.
-		shakeAmount = Math.max( shakeAmount, amount );
-		shakeRemaining = Math.max( shakeRemaining, duration );
-
-	};
-
-
-	/**
-	 * Smoothly change the global glow intensity.
-	 *
-	 * Strength 1 uses the configured blur and opacity values; values above 1 make
-	 * glow brighter and wider, while 0 removes the bloom without hiding lines.
-	 *
-	 * @param {number} strength Desired glow multiplier
-	 * @param {number} [duration=0] Transition time in seconds
-	 * @returns {void}
-	 */
-	bm.setGlow = function( strength, duration = 0 ) {
-
-		const target = normaliseGlowStrength( strength );
-
-		glowPulse = null;
-
-		if ( duration <= 0 ) {
-			glowStrength = target;
-			glowTransition = null;
-			return;
-		}
-
-		glowTransition = {
-			from: glowStrength,
-			to: target,
-			duration,
-			elapsed: 0,
-		};
-
-	};
-
-
-	/**
-	 * Set the opacity used by all subsequently drawn vectors.
-	 *
-	 * Individual draw options still work: their `alpha` is multiplied by this
-	 * value. This makes whole-scene fades possible without changing each asset.
-	 *
-	 * @param {number} alpha Global opacity from 0 to 1
-	 * @param {number} [duration=0] Transition time in seconds
-	 * @returns {void}
-	 */
-	bm.setAlpha = function( alpha, duration = 0 ) {
-
-		const target = normaliseAlpha( alpha );
-
-		if ( duration <= 0 ) {
-			drawAlpha = target;
-			alphaTransition = null;
-			return;
-		}
-
-		alphaTransition = {
-			from: drawAlpha,
-			to: target,
-			duration,
-			elapsed: 0,
-		};
-
-	};
-
-
-	/**
-	 * Create one complete glow pulse, returning to the configured default amount.
-	 *
-	 * The duration covers the whole effect: the first half rises from the current
-	 * strength to the peak, and the second half eases back to GLOW_STRENGTH.
-	 *
-	 * @param {number} strength Peak glow multiplier
-	 * @param {number} [duration=1] Total pulse time in seconds
-	 * @returns {void}
-	 */
-	bm.pulseGlow = function( strength, duration = 1 ) {
-
-		glowTransition = null;
-
-		if ( duration <= 0 ) {
-			glowStrength = normaliseGlowStrength( strength );
-			glowPulse = null;
-			return;
-		}
-
-		glowPulse = {
-			from: glowStrength,
-			peak: normaliseGlowStrength( strength ),
-			duration,
-			elapsed: 0,
-		};
-
-	};
-
-
-	/** Return a safe non-negative glow multiplier. */
-	function normaliseGlowStrength( strength ) {
-
-		return Math.max( 0, Number( strength ) || 0 );
-
-	}
-
-
-	/** Return a safe opacity value without allowing invisible negative drawing. */
-	function normaliseAlpha( alpha ) {
-
-		return bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
-
-	}
-
-
-	/** Interpolate an animation amount without a sharp start or end. */
-	function easeGlow( amount ) {
-
-		const value = bm.Util.clamp( amount, 0, 1 );
-
-		return value * value * ( 3 - 2 * value );
-
-	}
-
-
-	/** Interpolate two glow values without requiring the optional math module. */
-	function lerpGlow( from, to, amount ) {
-
-		return from + ( to - from ) * amount;
-
-	}
-
-
-	/** Advance a requested glow transition using real display-frame time. */
-	function updateGlow( deltaTime ) {
-
-		if ( glowTransition ) {
-			glowTransition.elapsed += deltaTime;
-			const amount = easeGlow( glowTransition.elapsed / glowTransition.duration );
-
-			glowStrength = lerpGlow( glowTransition.from, glowTransition.to, amount );
-
-			if ( amount === 1 ) glowTransition = null;
-		}
-
-		if ( glowPulse ) {
-			glowPulse.elapsed += deltaTime;
-			const halfDuration = glowPulse.duration / 2;
-			const isRising = glowPulse.elapsed <= halfDuration;
-			const phaseAmount = isRising
-				? easeGlow( glowPulse.elapsed / halfDuration )
-				: easeGlow( ( glowPulse.elapsed - halfDuration ) / halfDuration );
-
-			glowStrength = isRising
-				? lerpGlow( glowPulse.from, glowPulse.peak, phaseAmount )
-				: lerpGlow( glowPulse.peak, bm.CONFIG.GLOW_STRENGTH, phaseAmount );
-
-			if ( glowPulse.elapsed >= glowPulse.duration ) {
-				glowStrength = bm.CONFIG.GLOW_STRENGTH;
-				glowPulse = null;
-			}
-		}
-
-	}
-
-
-	/** Advance a requested global-opacity transition using display-frame time. */
-	function updateAlpha( deltaTime ) {
-
-		if ( !alphaTransition ) return;
-
-		alphaTransition.elapsed += deltaTime;
-		const amount = easeGlow( alphaTransition.elapsed / alphaTransition.duration );
-
-		drawAlpha = lerpGlow( alphaTransition.from, alphaTransition.to, amount );
-
-		if ( amount === 1 ) alphaTransition = null;
-
-	}
-
-
-	/**
-	 * Create or resize the off-screen line layer to match the game canvas.
-	 *
-	 * @returns {CanvasRenderingContext2D} Context used for vector commands
+	 * @param {Object} font Font created by bm.Font.create()
+	 * @param {string} text Text line to measure
+	 * @returns {number} Width before scale is applied
 	 * @private
 	 */
-	function ensureLineLayer() {
-
-		const canvas = bm.Core.canvas;
-		const resolution = bm.Core.resolution || 1;
-
-		if ( !lineCanvas ) {
-			lineCanvas = document.createElement( 'canvas' );
-		}
-
-		if ( lineCanvas.width !== canvas.width || lineCanvas.height !== canvas.height || lineResolution !== resolution ) {
-
-			lineCanvas.width = canvas.width;
-			lineCanvas.height = canvas.height;
-			lineContext = lineCanvas.getContext( '2d' );
-			lineContext.lineCap = 'round';
-			lineContext.lineJoin = 'round';
-			lineContext.setTransform( resolution, 0, 0, resolution, 0, 0 );
-			lineResolution = resolution;
-
-		}
-
-		return lineContext;
-
-	}
-
-
-	/**
-	 * Clear the private vector layer and set the next frame's background colour.
-	 *
-	 * @param {string} [colour=bm.CONFIG.BACKGROUND] CSS background colour
-	 * @returns {void}
-	 */
-	bm.Draw.clear = function( colour = bm.CONFIG.BACKGROUND ) {
-
-		const context = ensureLineLayer();
-
-		background = colour;
-		context.save();
-		context.setTransform( 1, 0, 0, 1, 0, 0 );
-		context.clearRect( 0, 0, lineCanvas.width, lineCanvas.height );
-		context.restore();
-
-	};
-
-
-	/**
-	 * Draw a native vector asset.
-	 *
-	 * @param {Object} asset Asset created by bm.asset()
-	 * @param {number} x World horizontal position
-	 * @param {number} y World vertical position
-	 * @param {Object} [options={}] Draw options
-	 * @param {number} [options.scale=1] Asset scale
-	 * @param {number} [options.angle=0] Rotation in radians
-	 * @param {string} [options.colour='#ffffff'] Stroke colour
-	 * @param {number} [options.width=bm.CONFIG.LINE_WIDTH] Screen-pixel stroke width
-	 * @param {number} [options.alpha=1] Opacity from 0 to 1
-	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
-	 * @returns {void}
-	 */
-	bm.Draw.asset = function( asset, x, y, options = {} ) {
-
-		const context = ensureLineLayer();
-		const scale = options.scale || 1;
-		const strokeWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
-
-		context.save();
-		context.translate( x, y );
-		context.rotate( options.angle || 0 );
-		context.scale( scale, scale );
-		context.translate( -asset.originX, -asset.originY );
-
-		context.strokeStyle = options.colour || '#ffffff';
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
-		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
-
-		// Canvas scales line width with coordinates. Divide to keep pixel width fixed.
-		context.lineWidth = strokeWidth / Math.abs( scale );
-
-		strokePaths( context, asset.paths );
-
-		context.restore();
-
-	};
-
-
-	/**
-	 * Stroke all valid paths using the supplied current canvas state.
-	 *
-	 * @param {CanvasRenderingContext2D} context Target context
-	 * @param {number[][][]} paths Vector paths
-	 * @returns {void}
-	 * @private
-	 */
-	function strokePaths( context, paths ) {
-
-		for ( const path of paths ) {
-
-			// Empty paths intentionally draw nothing, which is useful for space glyphs.
-			if ( path.length === 0 ) continue;
-
-			if ( path.length === 1 ) {
-				// Canvas does not reliably display a zero-length stroke. Draw a filled
-				// round dot instead. Its effective stroke is 1.5× heavier than normal,
-				// then its round cap is enlarged too, keeping punctuation clear at small
-				// font sizes and making one-point particles easier to see.
-				const dotWidth = context.lineWidth * 1.5;
-
-				context.beginPath();
-				context.arc( path[ 0 ][ 0 ], path[ 0 ][ 1 ], dotWidth * 0.75, 0, Math.PI * 2 );
-				context.fillStyle = context.strokeStyle;
-				context.fill();
-				continue;
-			}
-
-			context.beginPath();
-			context.moveTo( path[ 0 ][ 0 ], path[ 0 ][ 1 ] );
-
-			for ( let index = 1; index < path.length; index++ ) {
-				context.lineTo( path[ index ][ 0 ], path[ index ][ 1 ] );
-			}
-
-			context.stroke();
-
-		}
-
-	}
-
-
-	/** Return the unscaled advance width of one line of vector text. */
 	function vectorLineWidth( font, text ) {
 
 		let width = 0;
@@ -2334,18 +2876,15 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
-	 * Measure the widest line of text using the built-in vector font.
+	 * Measure the widest line using a supplied vector font.
 	 *
-	 * This is useful for UI decorations such as menu cursors, which should sit
-	 * beside centred text rather than becoming part of the centred text itself.
-	 *
+	 * @param {Object} font Font created by bm.Font.create()
 	 * @param {string} text Text to measure
 	 * @param {Object} [options={}] Text options, including `size` or `scale`
 	 * @returns {number} Width of the widest line in screen pixels
 	 */
-	bm.Draw.textWidth = function( text, options = {} ) {
+	bm.Draw.vectorTextWidth = function( font, text, options = {} ) {
 
-		const font = bm.Font.default;
 		const scale = options.scale ?? ( options.size || 16 ) / font.height;
 		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
 
@@ -2394,142 +2933,192 @@ const bm = window.bm = window.bm || {};
 
 	};
 
+} )( bm );
+
+
+( function( bm ) {
 
 	/**
-	 * Draw built-in vector text into the glowing vector layer.
+	 * Estimate a browser font's useful line height from its pixel size.
 	 *
-	 * The existing `size` and `align` options remain supported so every current
-	 * game automatically adopts the native font without changing its UI code.
+	 * @param {string} font CSS canvas-font shorthand
+	 * @returns {number} Default line height in logical pixels
+	 * @private
+	 */
+	function lineHeightForFont( font ) {
+
+		return ( Number( /([\d.]+)px/.exec( font )?.[ 1 ] ) || 16 ) * 1.2;
+
+	}
+
+
+	/**
+	 * Measure the widest line of browser canvas text.
+	 *
+	 * @param {string} font CSS canvas-font shorthand, such as `16px monospace`
+	 * @param {string} text Text to measure
+	 * @returns {number} Width of the widest line in logical pixels
+	 */
+	bm.Draw.canvasTextWidth = function( font, text ) {
+
+		const context = bm.Draw._getLineContext();
+
+		context.save();
+		context.font = font;
+
+		const width = Math.max( ...String( text ).split( '\n' ).map( line => context.measureText( line ).width ) );
+
+		context.restore();
+
+		return width;
+
+	};
+
+
+	/**
+	 * Draw browser canvas text into the same glowing line layer as vector assets.
+	 *
+	 * Its arguments mirror bm.Draw.vectorText(), but `font` is standard Canvas 2D
+	 * font shorthand. This module deliberately has no vector-font dependency.
+	 *
+	 * @param {string} font CSS canvas-font shorthand, such as `16px monospace`
+	 * @param {string} text Text to draw
+	 * @param {number} x Baseline start horizontal coordinate
+	 * @param {number} y Baseline start vertical coordinate
+	 * @param {Object} [options={}] Draw options
+	 * @param {'left'|'center'|'right'} [options.align='left'] Horizontal alignment
+	 * @param {CanvasTextBaseline} [options.baseline='alphabetic'] Vertical alignment
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @param {number} [options.lineHeight] Gap between multiline baselines
+	 * @returns {number} Width of the widest rendered line
+	 */
+	bm.Draw.canvasText = function( font, text, x, y, options = {} ) {
+
+		const context = bm.Draw._getLineContext( options );
+		const lines = String( text ).split( '\n' );
+		const lineHeight = options.lineHeight ?? lineHeightForFont( font );
+
+		bm.Draw._prepareLineContext( context, options );
+		// Canvas text is filled rather than stroked, so mirror the normal draw colour.
+		context.fillStyle = options.colour || '#ffffff';
+		context.font = font;
+		context.textAlign = options.align || 'left';
+		context.textBaseline = options.baseline || 'alphabetic';
+
+		for ( let lineIndex = 0; lineIndex < lines.length; lineIndex++ ) {
+			// Browser text is filled rather than path-stroked, but uses the same
+			// shared shadow and crisp-pass sequence as every vector primitive.
+			bm.Draw._drawWithGlow(
+				context,
+				options,
+				context.fillStyle,
+				() => context.fillText( lines[ lineIndex ], x, y + lineIndex * lineHeight )
+			);
+		}
+
+		const width = Math.max( ...lines.map( line => context.measureText( line ).width ) );
+
+		context.restore();
+
+		return width;
+
+	};
+
+} )( bm );
+
+
+( function( bm ) {
+
+	/**
+	 * Return whether the configured generic text API should use a browser font.
+	 *
+	 * @returns {boolean} True when canvas text is selected
+	 * @private
+	 */
+	function usesCanvasText() {
+
+		return bm.CONFIG[ CONFIG_TEXT_RENDERER ] === 'canvas';
+
+	}
+
+
+	/**
+	 * Choose a configured browser font, allowing one draw-call override.
+	 *
+	 * @param {Object} options Generic text draw options
+	 * @returns {string} CSS Canvas 2D font shorthand
+	 * @private
+	 */
+	function canvasFont( options ) {
+
+		return options.font || bm.CONFIG[ CONFIG_TEXT_FONT ];
+
+	}
+
+
+	/**
+	 * Choose a vector font, allowing one draw-call override.
+	 *
+	 * @param {Object} options Generic text draw options
+	 * @returns {Object} Vector font data
+	 * @private
+	 */
+	function vectorFont( options ) {
+
+		return options.font || bm.Font.default;
+
+	}
+
+
+	/**
+	 * Measure generic text using the backend selected by TEXT_RENDERER.
+	 *
+	 * @param {string} text Text to measure
+	 * @param {Object} [options={}] Text options
+	 * @param {string|Object} [options.font] Backend-specific font override
+	 * @returns {number} Width of the widest line in screen pixels
+	 */
+	bm.Draw.textWidth = function( text, options = {} ) {
+
+		if ( usesCanvasText() ) {
+			return bm.Draw.canvasTextWidth( canvasFont( options ), text );
+		}
+
+		return bm.Draw.vectorTextWidth( vectorFont( options ), text, options );
+
+	};
+
+
+	/**
+	 * Draw generic text using the backend selected by TEXT_RENDERER.
+	 *
+	 * Vector text remains the default. Canvas text receives the same centred-y
+	 * convention as the vector default, while canvasText() itself stays a direct
+	 * baseline-oriented counterpart to vectorText().
 	 *
 	 * @param {string} text Text to draw
 	 * @param {number} x Horizontal position
 	 * @param {number} y Vertical centre position
 	 * @param {Object} [options={}] Text options
+	 * @param {string|Object} [options.font] Backend-specific font override
 	 * @returns {number} Width of the widest rendered line
 	 */
 	bm.Draw.text = function( text, x, y, options = {} ) {
 
-		const font = bm.Font.default;
+		if ( usesCanvasText() ) {
+			return bm.Draw.canvasText(
+				canvasFont( options ),
+				text,
+				x,
+				y,
+				{ ...options, baseline: 'middle' }
+			);
+		}
+
+		const font = vectorFont( options );
 		const scale = options.scale ?? ( options.size || 16 ) / font.height;
 
 		return bm.Draw.vectorText( font, text, x, y + font.height * scale / 2, { ...options, scale } );
-
-	};
-
-
-	/**
-	 * Draw a line primitive into the glowing vector layer.
-	 *
-	 * @param {number} x1 Line start horizontal position
-	 * @param {number} y1 Line start vertical position
-	 * @param {number} x2 Line end horizontal position
-	 * @param {number} y2 Line end vertical position
-	 * @param {Object} [options={}] Stroke options
-	 * @returns {void}
-	 */
-	bm.Draw.line = function( x1, y1, x2, y2, options = {} ) {
-
-		const context = ensureLineLayer();
-
-		context.save();
-		context.strokeStyle = options.colour || '#ffffff';
-		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
-		context.beginPath();
-		context.moveTo( x1, y1 );
-		context.lineTo( x2, y2 );
-		context.stroke();
-		context.restore();
-
-	};
-
-
-	/**
-	 * Draw a circle primitive into the glowing vector layer.
-	 *
-	 * @param {number} x Circle centre horizontal position
-	 * @param {number} y Circle centre vertical position
-	 * @param {number} radius Circle radius
-	 * @param {Object} [options={}] Stroke options
-	 * @returns {void}
-	 */
-	bm.Draw.circle = function( x, y, radius, options = {} ) {
-
-		const context = ensureLineLayer();
-
-		context.save();
-		context.strokeStyle = options.colour || '#ffffff';
-		context.lineWidth = options.width ?? bm.CONFIG.LINE_WIDTH;
-		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
-		context.beginPath();
-		context.arc( x, y, radius, 0, Math.PI * 2 );
-		context.stroke();
-		context.restore();
-
-	};
-
-
-	/**
-	 * Composite the blurry glow layers and crisp line layer to the visible canvas.
-	 *
-	 * @returns {void}
-	 */
-	bm.Draw.present = function() {
-
-		if ( !lineCanvas ) return;
-
-		const context = bm.Core.ctx;
-		const resolution = bm.Core.resolution || 1;
-
-		updateGlow( bm.Core.renderDeltaTime || 0 );
-		updateAlpha( bm.Core.renderDeltaTime || 0 );
-
-		const isShaking = shakeRemaining > 0;
-		const offsetX = isShaking ? bm.Util.random( -shakeAmount, shakeAmount ) * resolution : 0;
-		const offsetY = isShaking ? bm.Util.random( -shakeAmount, shakeAmount ) * resolution : 0;
-
-		context.save();
-		context.globalCompositeOperation = 'source-over';
-		context.globalAlpha = 1;
-		context.filter = 'none';
-		context.clearRect( 0, 0, bm.Core.canvas.width, bm.Core.canvas.height );
-		context.translate( offsetX, offsetY );
-
-		// Draw beyond the visible edge so a shaken background does not reveal gaps.
-		context.fillStyle = background;
-		context.fillRect(
-			-shakeAmount,
-			-shakeAmount,
-			bm.Core.canvas.width + shakeAmount * 2,
-			bm.Core.canvas.height + shakeAmount * 2
-		);
-
-		// Several blur radii create a bright close halo and a wider soft bloom.
-		context.globalCompositeOperation = 'screen';
-		context.globalAlpha = Math.min( 1, bm.CONFIG.GLOW_ALPHA * glowStrength );
-
-		if ( context.globalAlpha > 0 ) {
-			for ( const blur of bm.CONFIG.GLOW_BLURS ) {
-				// Wider glow uses a square-root curve so high strengths remain attractive
-				// rather than becoming an impractically soft full-screen blur.
-				context.filter = `blur(${blur * resolution * Math.max( .2, Math.sqrt( glowStrength ) )}px)`;
-				context.drawImage( lineCanvas, 0, 0 );
-			}
-		}
-
-		context.filter = 'none';
-		context.globalCompositeOperation = 'source-over';
-		context.globalAlpha = 1;
-		context.drawImage( lineCanvas, 0, 0 );
-		context.restore();
-
-		// Shake is a visual effect, so it follows real render time rather than the
-		// fixed game-update clock. This keeps it the same duration on 60Hz and 120Hz displays.
-		shakeRemaining = Math.max( 0, shakeRemaining - ( bm.Core.renderDeltaTime || 0 ) );
-
-		if ( !shakeRemaining ) {
-			shakeAmount = 0;
-		}
 
 	};
 
@@ -2837,7 +3426,7 @@ const bm = window.bm = window.bm || {};
 	);
 
 
-	/** Clear keyboard state when focus leaves the page, including native prompts. */
+	// Native prompts and switching applications can leave keys stuck down.
 	window.addEventListener( 'blur', bm.Input.clear );
 
 
@@ -2886,6 +3475,7 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [options.marker='>'] Selected-item marker, drawn beside its label
 	 * @param {boolean} [options.touch=true] Whether visible rows can be tapped
 	 * @param {number} [options.tapWidth=280] Width of each tappable row in pixels
+	 * @param {boolean} [options.screen=true] Draw and receive taps in fixed UI space
 	 * @param {string} [options.upAction='up'] Input action that moves upward
 	 * @param {string} [options.downAction='down'] Input action that moves downward
 	 * @param {string} [options.selectAction='select'] Input action that chooses an item
@@ -2908,6 +3498,7 @@ const bm = window.bm = window.bm || {};
 			colour: options.colour || '#77e8ff',
 			selectedColour: options.selectedColour || '#ffffff',
 			marker: options.marker ?? '>',
+			screen: options.screen ?? true,
 			tapWidth: options.tapWidth ?? 280,
 			upAction: options.upAction || 'up',
 			downAction: options.downAction || 'down',
@@ -2915,7 +3506,13 @@ const bm = window.bm = window.bm || {};
 		};
 
 
-		/** Move the selection by one item, wrapping at either end. */
+		/**
+		 * Move the selection by one item, wrapping at either end.
+		 *
+		 * @param {number} direction Selection direction: -1 or 1
+		 * @returns {void}
+		 * @private
+		 */
 		function move( direction ) {
 
 			if ( !entries.length ) return;
@@ -2925,12 +3522,18 @@ const bm = window.bm = window.bm || {};
 		}
 
 
-		/** Store a tapped item for the next update, keeping callbacks frame-safe. */
+		/**
+		 * Store a tapped item for the next update, keeping callbacks frame-safe.
+		 *
+		 * @param {PointerEvent} event Browser pointer event
+		 * @returns {void}
+		 * @private
+		 */
 		function handlePointer( event ) {
 
 			if ( !touchEnabled ) return;
 
-			const point = bm.pointerPosition( event );
+			const point = bm.pointerPosition( event, settings.screen );
 			const itemIndex = Math.floor(
 				( point.y - settings.y + settings.lineHeight / 2 ) / settings.lineHeight
 			);
@@ -2946,13 +3549,17 @@ const bm = window.bm = window.bm || {};
 		}
 
 
-		/** Attach one pointer listener to the game canvas when touch is available. */
+		// One canvas listener is enough: inactive menus discard queued taps.
 		bm.Core.canvas?.addEventListener( 'pointerdown', handlePointer, { passive: false } );
 
 
 		return {
 
-			/** Move selection and run the selected item's callback when chosen. */
+			/**
+			 * Move selection and run the selected item's callback when chosen.
+			 *
+			 * @returns {void}
+			 */
 			update() {
 
 				if ( bm.Input.pressed( settings.upAction ) ) move( -1 );
@@ -2970,7 +3577,11 @@ const bm = window.bm = window.bm || {};
 			},
 
 
-			/** Draw centred labels and place the active marker beside, not inside, them. */
+			/**
+			 * Draw centred labels and place the active marker beside, not inside, them.
+		 *
+		 * @returns {void}
+			 */
 			render() {
 
 				entries.forEach(
@@ -2982,6 +3593,7 @@ const bm = window.bm = window.bm || {};
 							align: 'center',
 							size: settings.size,
 							colour: isSelected ? settings.selectedColour : settings.colour,
+							screen: settings.screen,
 						};
 						const y = settings.y + index * settings.lineHeight;
 
@@ -2995,7 +3607,17 @@ const bm = window.bm = window.bm || {};
 						if ( isSelected && settings.marker ) {
 							const labelLeft = settings.x - bm.Draw.textWidth( item.label, textOptions ) / 2;
 
-							bm.Draw.text( settings.marker, labelLeft - settings.size * .35, y, { align: 'right', size: settings.size, colour: settings.selectedColour } );
+							bm.Draw.text(
+								settings.marker,
+								labelLeft - settings.size * .35,
+								y,
+								{
+									align: 'right',
+									size: settings.size,
+									colour: settings.selectedColour,
+									screen: settings.screen,
+								}
+							);
 						}
 
 					}
@@ -3004,7 +3626,11 @@ const bm = window.bm = window.bm || {};
 			},
 
 
-			/** Return the zero-based index of the active item. */
+			/**
+			 * Return the zero-based index of the active item.
+			 *
+			 * @returns {number} Zero-based active item index
+			 */
 			selected() {
 
 				return selected;
@@ -3012,7 +3638,12 @@ const bm = window.bm = window.bm || {};
 			},
 
 
-			/** Choose an item by index, wrapping safely around the menu. */
+			/**
+			 * Choose an item by index, wrapping safely around the menu.
+			 *
+			 * @param {number} index Item index to select
+			 * @returns {void}
+			 */
 			setSelected( index ) {
 
 				if ( entries.length ) selected = ( index % entries.length + entries.length ) % entries.length;
@@ -3020,7 +3651,11 @@ const bm = window.bm = window.bm || {};
 			},
 
 
-			/** Allow this menu to receive taps, useful when its scene becomes active. */
+			/**
+			 * Allow this menu to receive taps, useful when its scene becomes active.
+			 *
+			 * @returns {void}
+			 */
 			enableTouch() {
 
 				touchEnabled = true;
@@ -3028,7 +3663,11 @@ const bm = window.bm = window.bm || {};
 			},
 
 
-			/** Ignore taps while another scene is active and discard any queued tap. */
+			/**
+			 * Ignore taps while another scene is active and discard any queued tap.
+			 *
+			 * @returns {void}
+			 */
 			disableTouch() {
 
 				touchEnabled = false;
@@ -3185,7 +3824,12 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [defaultName='GUEST'] Name used when no name is entered
 	 * @returns {{name:string, score:number}[]|null} Updated table, or null when cancelled
 	 */
-	bm.Highscores.addPrompted = function( listName = DEFAULT_LIST, score = 0, limit = DEFAULT_LIMIT, defaultName = DEFAULT_NAME ) {
+	bm.Highscores.addPrompted = function(
+		listName = DEFAULT_LIST,
+		score = 0,
+		limit = DEFAULT_LIMIT,
+		defaultName = DEFAULT_NAME
+	) {
 
 		const name = bm.Highscores.promptName( defaultName );
 
@@ -3225,6 +3869,7 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [options.title='HIGH SCORES'] Heading text
 	 * @param {number} [options.lineHeight=18] Distance between lines in pixels
 	 * @param {number} [options.limit=10] Maximum visible entries
+	 * @param {boolean} [options.screen=true] Draw in fixed UI space
 	 * @returns {void}
 	 */
 	bm.Highscores.draw = function( listName = DEFAULT_LIST, x = 0, y = 0, options = {} ) {
@@ -3232,19 +3877,21 @@ const bm = window.bm = window.bm || {};
 		const title = options.title || 'HIGH SCORES';
 		const lineHeight = options.lineHeight || 18;
 		const scores = bm.Highscores.load( listName ).slice( 0, options.limit || DEFAULT_LIMIT );
+		const drawOptions = { screen: true, ...options };
 
-		drawText( title, x, y, options );
+		drawText( title, x, y, drawOptions );
 
 		for ( let index = 0; index < scores.length; index++ ) {
 
 			const entry = scores[ index ];
 			const line = `${index + 1}. ${entry.name}  ${entry.score}`;
 
-			drawText( line, x, y + ( index + 1 ) * lineHeight, options );
+			drawText( line, x, y + ( index + 1 ) * lineHeight, drawOptions );
 
 		}
 
 	};
+
 
 	/**
 	 * Create the localStorage key for one named score table.
@@ -3304,21 +3951,16 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
-	 * Draw one line using a supplied vector font when available.
+	 * Draw one line using the configured generic text renderer.
 	 *
 	 * @param {string} text Text to draw
 	 * @param {number} x Horizontal position
-	 * @param {number} y Vertical baseline
+	 * @param {number} y Vertical centre
 	 * @param {Object} options Display options
 	 * @returns {void}
 	 * @private
 	 */
 	function drawText( text, x, y, options ) {
-
-		if ( options.font && bm.Draw.vectorText ) {
-			bm.Draw.vectorText( options.font, text, x, y, options );
-			return;
-		}
 
 		bm.Draw.text( text, x, y, options );
 
@@ -3355,7 +3997,12 @@ const bm = window.bm = window.bm || {};
 	};
 
 
-	/** Load a table through the registered remote callback, when present. */
+	/**
+	 * Load a table through the registered remote callback, when present.
+	 *
+	 * @param {string} [listName='default'] Table name supplied to the game callback
+	 * @returns {Promise<*|null>} Callback result, or null without a handler
+	 */
 	bm.Highscores.loadRemote = async function( listName = 'default' ) {
 
 		return loadHandler ? await loadHandler( listName ) : null;
@@ -3363,7 +4010,12 @@ const bm = window.bm = window.bm || {};
 	};
 
 
-	/** Save the current local table through the registered remote callback. */
+	/**
+	 * Save the current local table through the registered remote callback.
+	 *
+	 * @param {string} [listName='default'] Table name supplied to the game callback
+	 * @returns {Promise<*|null>} Callback result, or null without a handler
+	 */
 	bm.Highscores.saveRemote = async function( listName = 'default' ) {
 
 		return saveHandler ? await saveHandler( listName, bm.Highscores.load( listName ) ) : null;
@@ -3502,6 +4154,7 @@ const bm = window.bm = window.bm || {};
 
 	};
 
+
 	/**
 	 * Advance all active particles and remove expired ones.
 	 *
@@ -3597,6 +4250,15 @@ const bm = window.bm = window.bm || {};
 	 * Keeping this effect separate lets games with ordinary spark particles omit
 	 * the segment extraction and asset-creation code from their jam bundle.
 	 */
+	/**
+	 * Break every line segment in an asset into its own spinning particle.
+	 *
+	 * @param {Object} asset Native vector asset to shatter
+	 * @param {number} x World horizontal position
+	 * @param {number} y World vertical position
+	 * @param {Object} [options={}] Particle settings overriding the defaults
+	 * @returns {void}
+	 */
 	bm.Particles.explode = function( asset, x, y, options = {} ) {
 
 		const settings = {
@@ -3612,16 +4274,26 @@ const bm = window.bm = window.bm || {};
 
 			for ( let index = 1; index < path.length; index++ ) {
 
-				const start = path[ index - 1 ];
-				const end = path[ index ];
+				const previous = path[ index - 1 ];
+				const segment = path[ index ];
+				const start = previous.length === 4 ? [ previous[ 2 ], previous[ 3 ] ] : previous;
+				const end = segment.length === 4 ? [ segment[ 2 ], segment[ 3 ] ] : segment;
 				const middleX = ( start[ 0 ] + end[ 0 ] ) / 2 - asset.originX;
 				const middleY = ( start[ 1 ] + end[ 1 ] ) / 2 - asset.originY;
 
 				// Centre each line segment on itself so it spins naturally in flight.
-				const segment = bm.asset(
+				const particleSegment = segment.length === 4
+					? [
+						segment[ 0 ] - asset.originX - middleX,
+						segment[ 1 ] - asset.originY - middleY,
+						end[ 0 ] - asset.originX - middleX,
+						end[ 1 ] - asset.originY - middleY,
+					]
+					: [ end[ 0 ] - asset.originX - middleX, end[ 1 ] - asset.originY - middleY ];
+				const particle = bm.asset(
 					[ [
 						[ start[ 0 ] - asset.originX - middleX, start[ 1 ] - asset.originY - middleY ],
-						[ end[ 0 ] - asset.originX - middleX, end[ 1 ] - asset.originY - middleY ],
+						particleSegment,
 					] ]
 				);
 
@@ -3631,7 +4303,7 @@ const bm = window.bm = window.bm || {};
 				bm.Particles.add(
 					{
 						...settings,
-						asset: segment,
+						asset: particle,
 						x: x + middleX,
 						y: y + middleY,
 						vx: Math.cos( direction ) * speed,
