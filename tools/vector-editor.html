@@ -16,6 +16,7 @@
 			<div class="toolbar">
 				<button type="button" data-mode="points" class="active">Edit points</button>
 				<button type="button" data-mode="origin">Set origin</button>
+				<button type="button" id="curve-segment">Curve selected segment</button>
 				<button type="button" id="delete-point">Delete point</button>
 				<button type="button" id="mirror-path">Mirror path</button>
 				<label>Grid zoom <input id="grid-zoom" type="range" min="8" max="42" value="22"></label>
@@ -23,7 +24,6 @@
 				<label>Cells high <input id="grid-height" type="number" min="2" max="64" value="16"></label>
 			</div>
 			<canvas id="editor-canvas" width="760" height="560" aria-label="Vector asset grid"></canvas>
-			<p class="hint">Click empty grid space to add a point. Drag a point to move it. Right-click a point to remove it.</p>
 		</section>
 		<aside>
 			<section>
@@ -35,8 +35,11 @@
 			<section>
 				<h2>Paths</h2>
 				<div id="path-list" class="path-list"></div>
-				<button type="button" id="add-path">Add path</button>
-				<button type="button" id="delete-path">Delete selected path</button>
+				<button type="button" id="add-path">+</button>
+				<button type="button" id="rename-path">✎</button>
+				<button type="button" id="move-path-up">↑</button>
+				<button type="button" id="move-path-down">↓</button>
+				<button type="button" id="delete-path">×</button>
 			</section>
 			<section>
 				<h2>Origin</h2>
@@ -59,10 +62,10 @@
 				<label>Glyph name <input id="asset-name" value="A" maxlength="12"></label>
 				<label>Advance width <input id="glyph-advance" type="number" min="0" max="64" value="3"></label>
 				<p id="byte-count">0 bytes</p>
-				<textarea id="export-data" rows="8" aria-label="Exported asset JavaScript" readonly></textarea>
-				<button type="button" id="copy-export">Copy app font module</button>
+				<button type="button" id="copy-export">Copy complete font module</button>
+				<button type="button" id="copy-glyph-array">Copy glyph array</button>
 				<p class="hint" id="save-status">Saved automatically in this browser.</p>
-				<button type="button" id="clear-saved">Clear saved project</button>
+				<button type="button" id="clear-saved" class="subtle-button">Clear saved project</button>
 			</section>
 			<section>
 				<h2>Load glyph collection</h2>

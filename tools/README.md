@@ -10,6 +10,12 @@ export. The grid starts at a compact 16×16 cells, but each asset can use any
 size from 2×2 through 64×64. Open it through the local web server used for the
 project.
 
+Paths begin with `[x, y]`. Later `[x, y]` entries are straight segments, while
+`[controlX, controlY, endX, endY]` entries are native quadratic Bezier curves.
+Select a straight segment's endpoint and use **Curve selected segment** to add
+a curve, then drag the gold control handle. Curves are exported directly and
+rendered by BeepMicro rather than converted into short straight lines.
+
 Glyphs at the default `0,0` origin omit origin data from exports. Only custom origins are stored.
 
 Each glyph has an **Advance width** control. It controls how far the text cursor

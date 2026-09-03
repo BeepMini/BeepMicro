@@ -12,7 +12,6 @@
 	const previewContext = previewCanvas.getContext( '2d' );
 	const pathList = document.querySelector( '#path-list' );
 	const glyphList = document.querySelector( '#glyph-list' );
-	const exportData = document.querySelector( '#export-data' );
 	const byteCount = document.querySelector( '#byte-count' );
 	const gridZoom = document.querySelector( '#grid-zoom' );
 	const previewScale = document.querySelector( '#preview-scale' );
@@ -23,11 +22,13 @@
 	const glyphAdvance = document.querySelector( '#glyph-advance' );
 	const importData = document.querySelector( '#import-data' );
 	const saveStatus = document.querySelector( '#save-status' );
+	const curveSegmentButton = document.querySelector( '#curve-segment' );
+	const copyGlyphArrayButton = document.querySelector( '#copy-glyph-array' );
 	const STORAGE_KEY = 'beepmicro-vector-editor-project-v1';
 
 	/** All mutable editor state lives in one clear data object. */
 	const state = {
-		glyphs: [ { name: 'A', paths: [ [] ], pathIndex: 0, origin: { x: 0, y: 0 }, advance: 3 } ],
+		glyphs: [ { name: 'A', paths: [ [] ], pathNames: [ '' ], pathIndex: 0, origin: { x: 0, y: 0 }, advance: 3 } ],
 		glyphIndex: 0,
 		mode: 'points',
 		selectedPoint: null,
@@ -70,7 +71,10 @@
 	/** Persist the current collection in the browser's local storage. */
 	function saveProject() {
 		try {
-			localStorage.setItem( STORAGE_KEY, JSON.stringify( projectData() ) );
+			localStorage.setItem(
+				STORAGE_KEY,
+				JSON.stringify( { glyphs: projectData(), pathNames: state.glyphs.map( item => item.pathNames ) } )
+			);
 			saveStatus.textContent = 'Saved automatically in this browser.';
 		} catch ( error ) {
 			saveStatus.textContent = 'Unable to save this project locally.';
@@ -82,15 +86,16 @@
 	 * Validate imported JSON and turn it into editable glyph records.
 	 *
 	 * @param {Object[]} collection Imported editor-exported glyph data
+	 * @param {string[][]} [pathNames=[]] Editor-only names restored from local storage
 	 * @returns {void}
 	 */
-	function loadProject( collection ) {
+	function loadProject( collection, pathNames = [] ) {
 
 		if ( !Array.isArray( collection ) || !collection.length ) {
 			throw new Error( 'Expected a non-empty glyph array.' );
 		}
 
-		state.glyphs = collection.map( item => {
+		state.glyphs = collection.map( ( item, glyphIndex ) => {
 
 			if ( typeof item.name !== 'string' || !Array.isArray( item.paths ) ) {
 				throw new Error( 'Each glyph needs a name and paths.' );
@@ -99,6 +104,7 @@
 			return {
 				name: item.name,
 				paths: item.paths,
+				pathNames: item.paths.map( ( path, pathIndex ) => String( pathNames[ glyphIndex ]?.[ pathIndex ] || '' ) ),
 				pathIndex: 0,
 				origin: { x: Number( item.origin?.x ) || 0, y: Number( item.origin?.y ) || 0 },
 				advance: Number.isFinite( item.advance ) ? item.advance : 3,
@@ -187,6 +193,28 @@
 
 
 	/**
+	 * Return whether a path entry is a quadratic Bezier curve segment.
+	 *
+	 * @param {number[]} segment Straight point or curve segment
+	 * @returns {boolean} Whether the entry contains a control point and endpoint
+	 */
+	function isCurveSegment( segment ) {
+		return segment.length === 4;
+	}
+
+
+	/**
+	 * Return the visible endpoint for either supported path entry format.
+	 *
+	 * @param {number[]} segment Straight point or curve segment
+	 * @returns {number[]} Segment endpoint
+	 */
+	function segmentEnd( segment ) {
+		return isCurveSegment( segment ) ? [ segment[ 2 ], segment[ 3 ] ] : segment;
+	}
+
+
+	/**
 	 * Find the nearest editable point under a screen-space cursor.
 	 *
 	 * @param {{x:number, y:number}} screenPoint Editor-canvas position
@@ -196,11 +224,106 @@
 		for ( let pathIndex = glyph().paths.length - 1; pathIndex >= 0; pathIndex-- ) {
 			const path = glyph().paths[ pathIndex ];
 			for ( let pointIndex = path.length - 1; pointIndex >= 0; pointIndex-- ) {
-				const screen = toScreen( path[ pointIndex ] );
+				const screen = toScreen( segmentEnd( path[ pointIndex ] ) );
 				if ( Math.hypot( screen.x - screenPoint.x, screen.y - screenPoint.y ) < 11 ) return { pathIndex, pointIndex };
 			}
 		}
 		return null;
+	}
+
+
+	/**
+	 * Find a quadratic curve's draggable control point under the cursor.
+	 *
+	 * @param {{x:number, y:number}} screenPoint Editor-canvas position
+	 * @returns {{pathIndex:number, pointIndex:number, control:true}|null} Control location, if found
+	 */
+	function findControlPoint( screenPoint ) {
+		for ( let pathIndex = glyph().paths.length - 1; pathIndex >= 0; pathIndex-- ) {
+			const path = glyph().paths[ pathIndex ];
+			for ( let pointIndex = path.length - 1; pointIndex > 0; pointIndex-- ) {
+				const segment = path[ pointIndex ];
+
+				if ( !isCurveSegment( segment ) ) continue;
+
+				const screen = toScreen( [ segment[ 0 ], segment[ 1 ] ] );
+
+				if ( Math.hypot( screen.x - screenPoint.x, screen.y - screenPoint.y ) < 11 ) {
+					return { pathIndex, pointIndex, control: true };
+				}
+			}
+		}
+		return null;
+	}
+
+
+	/**
+	 * Find the editable line segment closest to a cursor position.
+	 *
+	 * The returned position is the perpendicular projection onto the finite line
+	 * segment, rather than merely the cursor location. This lets a slightly
+	 * imprecise click still split the intended line before it is snapped to grid.
+	 *
+	 * @param {{x:number, y:number}} screenPoint Editor-canvas position
+	 * @returns {{pathIndex:number, pointIndex:number, point:{x:number, y:number}}|null} Segment location, if found
+	 */
+	function findLineSegment( screenPoint ) {
+		const hitDistance = 12;
+		let closest = null;
+
+		glyph().paths.forEach( ( path, pathIndex ) => {
+			for ( let pointIndex = 0; pointIndex < path.length - 1; pointIndex++ ) {
+				const segment = path[ pointIndex + 1 ];
+
+				// Curves already have a control handle, so only straight lines support
+				// the click-to-insert workflow for now.
+				if ( isCurveSegment( segment ) ) continue;
+
+				const start = toScreen( segmentEnd( path[ pointIndex ] ) );
+				const end = toScreen( segment );
+				const deltaX = end.x - start.x;
+				const deltaY = end.y - start.y;
+				const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+
+				if ( !lengthSquared ) continue;
+
+				const progress = Math.max(
+					0,
+					Math.min( 1, ( ( screenPoint.x - start.x ) * deltaX + ( screenPoint.y - start.y ) * deltaY ) / lengthSquared )
+				);
+				const point = { x: start.x + deltaX * progress, y: start.y + deltaY * progress };
+				const distance = Math.hypot( screenPoint.x - point.x, screenPoint.y - point.y );
+
+				if ( distance <= hitDistance && ( !closest || distance < closest.distance ) ) {
+					closest = { pathIndex, pointIndex, point, distance };
+				}
+			}
+		} );
+
+		return closest;
+	}
+
+
+	/**
+	 * Insert a grid-snapped point between the endpoints of a line segment.
+	 *
+	 * @param {{pathIndex:number, pointIndex:number, point:{x:number, y:number}}} segment Segment selected for splitting
+	 * @returns {boolean} Whether a new point was inserted
+	 */
+	function splitLineSegment( segment ) {
+		const path = glyph().paths[ segment.pathIndex ];
+		const splitPoint = toGrid( segment.point );
+		const start = segmentEnd( path[ segment.pointIndex ] );
+		const end = path[ segment.pointIndex + 1 ];
+
+		// Do not create a duplicate point when the snapped location is an endpoint.
+		if ( ( splitPoint[ 0 ] === start[ 0 ] && splitPoint[ 1 ] === start[ 1 ] ) ||
+			( splitPoint[ 0 ] === end[ 0 ] && splitPoint[ 1 ] === end[ 1 ] ) ) return false;
+
+		path.splice( segment.pointIndex + 1, 0, splitPoint );
+		glyph().pathIndex = segment.pathIndex;
+		state.selectedPoint = { pathIndex: segment.pathIndex, pointIndex: segment.pointIndex + 1 };
+		return true;
 	}
 
 
@@ -245,11 +368,10 @@
 		ctx.moveTo( 0, editorCanvas.height / 2 );
 		ctx.lineTo( editorCanvas.width, editorCanvas.height / 2 );
 		ctx.stroke();
-		glyph().paths.forEach(
-			( path, index ) => {
-				drawPath( ctx, path, index === glyph().pathIndex ? '#72e6ff' : '#687da9' );
-			}
-		);
+		// The first listed path is frontmost, so draw the list from back to front.
+		for ( let index = glyph().paths.length - 1; index >= 0; index-- ) {
+			drawPath( ctx, glyph().paths[ index ], index === glyph().pathIndex ? '#72e6ff' : '#687da9' );
+		}
 		const origin = toScreen( [ glyph().origin.x, glyph().origin.y ] );
 		ctx.strokeStyle = '#ff7ac1';
 		ctx.lineWidth = 2;
@@ -260,7 +382,10 @@
 		ctx.lineTo( origin.x, origin.y + 8 );
 		ctx.stroke();
 		if ( state.selectedPoint ) {
-			const point = glyph().paths[ state.selectedPoint.pathIndex ]?.[ state.selectedPoint.pointIndex ];
+			const segment = glyph().paths[ state.selectedPoint.pathIndex ]?.[ state.selectedPoint.pointIndex ];
+			const point = segment && state.selectedPoint.control
+				? [ segment[ 0 ], segment[ 1 ] ]
+				: segment && segmentEnd( segment );
 
 			if ( point ) {
 				const screen = toScreen( point );
@@ -275,27 +400,53 @@
 	}
 
 
-	/** Draw one asset path with its draggable integer points. */
+	/** Draw one asset path with its draggable endpoints and curve handles. */
 	function drawPath( ctx, path, colour ) {
 		if ( !path.length ) return;
 		ctx.strokeStyle = colour;
 		ctx.lineWidth = 2;
 		ctx.beginPath();
-		path.forEach(
-			( point, index ) => {
-				const screen = toScreen( point );
+		const first = toScreen( path[ 0 ] );
+		ctx.moveTo( first.x, first.y );
+		for ( let index = 1; index < path.length; index++ ) {
+			const segment = path[ index ];
+			const end = toScreen( segmentEnd( segment ) );
 
-				if ( index ) ctx.lineTo( screen.x, screen.y );
-				else ctx.moveTo( screen.x, screen.y );
+			if ( isCurveSegment( segment ) ) {
+				const control = toScreen( [ segment[ 0 ], segment[ 1 ] ] );
+				ctx.quadraticCurveTo( control.x, control.y, end.x, end.y );
+			} else {
+				ctx.lineTo( end.x, end.y );
 			}
-		);
+		}
 		ctx.stroke();
 
-		for ( const point of path ) {
-			const screen = toScreen( point );
+		for ( let index = 0; index < path.length; index++ ) {
+			const segment = path[ index ];
+			const screen = toScreen( segmentEnd( segment ) );
 
 			ctx.fillStyle = '#eef6ff';
 			ctx.fillRect( screen.x - 3, screen.y - 3, 6, 6 );
+
+			if ( index && isCurveSegment( segment ) ) {
+				const previous = toScreen( segmentEnd( path[ index - 1 ] ) );
+				const control = toScreen( [ segment[ 0 ], segment[ 1 ] ] );
+
+				ctx.save();
+				ctx.setLineDash( [ 3, 3 ] );
+				ctx.strokeStyle = '#ffcf70';
+				ctx.lineWidth = 1;
+				ctx.beginPath();
+				ctx.moveTo( previous.x, previous.y );
+				ctx.lineTo( control.x, control.y );
+				ctx.lineTo( screen.x, screen.y );
+				ctx.stroke();
+				ctx.restore();
+				ctx.fillStyle = '#ffcf70';
+				ctx.beginPath();
+				ctx.arc( control.x, control.y, 4, 0, Math.PI * 2 );
+				ctx.fill();
+			}
 		}
 	}
 
@@ -317,12 +468,21 @@
 			ctx.shadowColor = '#72e6ff';
 			ctx.shadowBlur = 14;
 		}
-		for ( const path of glyph().paths ) {
+		// Match the editor list and exported order: first path is drawn on top.
+		for ( let pathIndex = glyph().paths.length - 1; pathIndex >= 0; pathIndex-- ) {
+			const path = glyph().paths[ pathIndex ];
+
 			if ( path.length < 2 ) continue;
 			ctx.beginPath();
 			ctx.moveTo( path[ 0 ][ 0 ] * scale, path[ 0 ][ 1 ] * scale );
 			for ( let index = 1; index < path.length; index++ ) {
-				ctx.lineTo( path[ index ][ 0 ] * scale, path[ index ][ 1 ] * scale );
+				const segment = path[ index ];
+
+				if ( isCurveSegment( segment ) ) {
+					ctx.quadraticCurveTo( segment[ 0 ] * scale, segment[ 1 ] * scale, segment[ 2 ] * scale, segment[ 3 ] * scale );
+				} else {
+					ctx.lineTo( segment[ 0 ] * scale, segment[ 1 ] * scale );
+				}
 			}
 			ctx.stroke();
 		}
@@ -330,11 +490,23 @@
 	}
 
 
-	/** Build direct-to-engine JavaScript and update its byte estimate. */
-	function updateExport() {
+	/**
+	 * Return export-safe glyph data in the order Canvas should draw it.
+	 *
+	 * @returns {Object[]} Glyph collection without editor-only path names
+	 */
+	function exportedGlyphs() {
+		// The editor shows paths in front-to-back order; Canvas draws later paths on
+		// top, so reverse only the export to make the first listed path the frontmost.
+		return projectData().map( item => ( { ...item, paths: [ ...item.paths ].reverse() } ) );
+	}
 
-		const glyphs = JSON.stringify( projectData(), null, '\t' );
-		const output = [
+
+	/** Return the complete font module copied by the full-font export button. */
+	function fontModule() {
+		const glyphs = JSON.stringify( exportedGlyphs(), null, '\t' );
+
+		return [
 			'/** Paste this complete module into src/internal/font-data.js, then rebuild. */',
 			'( function( bm ) {',
 			'',
@@ -344,8 +516,13 @@
 			'',
 			'} )( bm );',
 		].join( '\n' );
-		exportData.value = output;
-		byteCount.textContent = `${new TextEncoder().encode( output ).length} bytes`;
+	}
+
+
+	/** Update the module byte estimate and the active glyph's export controls. */
+	function updateExport() {
+
+		byteCount.textContent = `${new TextEncoder().encode( fontModule() ).length} bytes`;
 		assetName.value = glyph().name;
 		glyphAdvance.value = glyph().advance;
 	}
@@ -356,9 +533,21 @@
 		renderEditor();
 		renderPreview();
 		updateExport();
+		updateCurveSegmentButton();
 		renderPathList();
 		renderGlyphList();
 		saveProject();
+	}
+
+
+	/** Update the curve action label to describe the selected segment's next action. */
+	function updateCurveSegmentButton() {
+		const selected = state.selectedPoint;
+		const segment = selected && glyph().paths[ selected.pathIndex ]?.[ selected.pointIndex ];
+
+		curveSegmentButton.textContent = segment && selected.pointIndex > 0 && isCurveSegment( segment )
+			? 'Straighten selected segment'
+			: 'Curve selected segment';
 	}
 
 
@@ -368,7 +557,8 @@
 		glyph().paths.forEach( ( path, index ) => {
 			const button = document.createElement( 'button' );
 			button.type = 'button';
-			button.textContent = `Path ${index + 1} · ${path.length} points`;
+			const name = glyph().pathNames[ index ];
+			button.textContent = `${name || `Path ${index + 1}`} · ${path.length} points`;
 			button.classList.toggle( 'active', index === glyph().pathIndex );
 			button.addEventListener(
 				'click',
@@ -416,7 +606,7 @@
 				return;
 			}
 
-			const found = findPoint( point );
+			const found = findPoint( point ) || findControlPoint( point );
 
 			if ( found ) {
 				glyph().pathIndex = found.pathIndex;
@@ -424,10 +614,20 @@
 				state.dragging = true;
 				editorCanvas.setPointerCapture( event.pointerId );
 			} else {
-				const path = glyph().paths[ glyph().pathIndex ];
+				const segment = findLineSegment( point );
 
-				path.push( gridPoint );
-				state.selectedPoint = { pathIndex: glyph().pathIndex, pointIndex: path.length - 1 };
+				if ( segment ) {
+					// Treat the new vertex as a dragged point so it can be placed precisely.
+					if ( splitLineSegment( segment ) ) {
+						state.dragging = true;
+						editorCanvas.setPointerCapture( event.pointerId );
+					}
+				} else {
+					const path = glyph().paths[ glyph().pathIndex ];
+
+					path.push( gridPoint );
+					state.selectedPoint = { pathIndex: glyph().pathIndex, pointIndex: path.length - 1 };
+				}
 			}
 
 			render();
@@ -441,9 +641,19 @@
 		event => {
 			if ( !state.dragging || !state.selectedPoint ) return;
 
-			glyph().paths[ state.selectedPoint.pathIndex ][ state.selectedPoint.pointIndex ] = toGrid(
-				canvasPosition( event, editorCanvas )
-			);
+			const path = glyph().paths[ state.selectedPoint.pathIndex ];
+			const segment = path[ state.selectedPoint.pointIndex ];
+			const gridPoint = toGrid( canvasPosition( event, editorCanvas ) );
+
+			if ( state.selectedPoint.control ) {
+				segment[ 0 ] = gridPoint[ 0 ];
+				segment[ 1 ] = gridPoint[ 1 ];
+			} else if ( isCurveSegment( segment ) ) {
+				segment[ 2 ] = gridPoint[ 0 ];
+				segment[ 3 ] = gridPoint[ 1 ];
+			} else {
+				path[ state.selectedPoint.pointIndex ] = gridPoint;
+			}
 			render();
 		}
 	);
@@ -494,8 +704,44 @@
 		() => {
 			if ( !state.selectedPoint ) return;
 
-			glyph().paths[ state.selectedPoint.pathIndex ].splice( state.selectedPoint.pointIndex, 1 );
+			const path = glyph().paths[ state.selectedPoint.pathIndex ];
+			const segment = path[ state.selectedPoint.pointIndex ];
+
+			if ( state.selectedPoint.control && isCurveSegment( segment ) ) {
+				// Removing a handle restores its segment to the compact straight form.
+				path[ state.selectedPoint.pointIndex ] = [ segment[ 2 ], segment[ 3 ] ];
+			} else {
+				path.splice( state.selectedPoint.pointIndex, 1 );
+			}
 			state.selectedPoint = null;
+			render();
+		}
+	);
+
+
+	/** Convert the selected straight segment into a quadratic curve with a midpoint handle. */
+	curveSegmentButton.addEventListener(
+		'click',
+		() => {
+			if ( !state.selectedPoint || state.selectedPoint.pointIndex === 0 ) return;
+
+			const path = glyph().paths[ state.selectedPoint.pathIndex ];
+			const pointIndex = state.selectedPoint.pointIndex;
+			const segment = path[ pointIndex ];
+
+			if ( isCurveSegment( segment ) ) {
+				path[ pointIndex ] = [ segment[ 2 ], segment[ 3 ] ];
+				state.selectedPoint = { pathIndex: state.selectedPoint.pathIndex, pointIndex };
+				render();
+				return;
+			}
+
+			const start = segmentEnd( path[ pointIndex - 1 ] );
+			const controlX = Math.round( ( start[ 0 ] + segment[ 0 ] ) / 2 );
+			const controlY = Math.round( ( start[ 1 ] + segment[ 1 ] ) / 2 );
+
+			path[ pointIndex ] = [ controlX, controlY, segment[ 0 ], segment[ 1 ] ];
+			state.selectedPoint = { pathIndex: state.selectedPoint.pathIndex, pointIndex, control: true };
 			render();
 		}
 	);
@@ -506,6 +752,7 @@
 		'click',
 		() => {
 			glyph().paths.push( [] );
+			glyph().pathNames.push( '' );
 			glyph().pathIndex = glyph().paths.length - 1;
 			state.selectedPoint = null;
 			render();
@@ -520,11 +767,50 @@
 			if ( glyph().paths.length <= 1 ) return;
 
 			glyph().paths.splice( glyph().pathIndex, 1 );
+			glyph().pathNames.splice( glyph().pathIndex, 1 );
 			glyph().pathIndex = Math.max( 0, glyph().pathIndex - 1 );
 			state.selectedPoint = null;
 			render();
 		}
 	);
+
+
+	/** Give the active path a short editor-only label that is excluded from exports. */
+	document.querySelector( '#rename-path' ).addEventListener(
+		'click',
+		() => {
+			const currentName = glyph().pathNames[ glyph().pathIndex ];
+			const name = window.prompt( 'Path name (leave blank for the default):', currentName );
+
+			if ( name === null ) return;
+
+			glyph().pathNames[ glyph().pathIndex ] = name.trim();
+			render();
+		}
+	);
+
+
+	/** Move the selected path and its editor-only name together by one list position. */
+	function moveSelectedPath( direction ) {
+		const from = glyph().pathIndex;
+		const to = from + direction;
+
+		if ( to < 0 || to >= glyph().paths.length ) return;
+
+		[ glyph().paths[ from ], glyph().paths[ to ] ] = [ glyph().paths[ to ], glyph().paths[ from ] ];
+		[ glyph().pathNames[ from ], glyph().pathNames[ to ] ] = [ glyph().pathNames[ to ], glyph().pathNames[ from ] ];
+		glyph().pathIndex = to;
+		state.selectedPoint = null;
+		render();
+	}
+
+
+	/** Move the active path earlier in the editor list. */
+	document.querySelector( '#move-path-up' ).addEventListener( 'click', () => moveSelectedPath( -1 ) );
+
+
+	/** Move the active path later in the editor list. */
+	document.querySelector( '#move-path-down' ).addEventListener( 'click', () => moveSelectedPath( 1 ) );
 
 
 	/** Mirror the active path horizontally and select the newly created copy. */
@@ -533,7 +819,13 @@
 		() => {
 			const path = glyph().paths[ glyph().pathIndex ];
 
-			glyph().paths.push( path.map( point => [ -point[ 0 ], point[ 1 ] ] ) );
+			glyph().paths.push(
+				path.map( segment => isCurveSegment( segment )
+					? [ -segment[ 0 ], segment[ 1 ], -segment[ 2 ], segment[ 3 ] ]
+					: [ -segment[ 0 ], segment[ 1 ] ]
+				)
+			);
+			glyph().pathNames.push( '' );
 			glyph().pathIndex = glyph().paths.length - 1;
 			render();
 		}
@@ -551,7 +843,12 @@
 					return;
 				}
 
-				const points = glyph().paths.flat();
+				const points = glyph().paths.flatMap(
+					path => path.flatMap( segment => isCurveSegment( segment )
+						? [ [ segment[ 0 ], segment[ 1 ] ], [ segment[ 2 ], segment[ 3 ] ] ]
+						: [ segment ]
+					)
+				);
 
 				if ( !points.length ) return;
 
@@ -574,7 +871,16 @@
 	document.querySelector( '#copy-export' ).addEventListener(
 		'click',
 		async () => {
-			await navigator.clipboard.writeText( exportData.value );
+			await navigator.clipboard.writeText( fontModule() );
+		}
+	);
+
+
+	/** Copy only the glyph array for projects that define their own font module. */
+	copyGlyphArrayButton.addEventListener(
+		'click',
+		async () => {
+			await navigator.clipboard.writeText( JSON.stringify( exportedGlyphs(), null, '\t' ) );
 		}
 	);
 
@@ -615,6 +921,7 @@
 			state.glyphs.push( {
 				name: name.trim(),
 				paths: [ [] ],
+				pathNames: [ '' ],
 				pathIndex: 0,
 				origin: { x: 0, y: 0 },
 				advance: 3,
@@ -679,8 +986,9 @@
 	);
 
 	try {
-		const savedProject = localStorage.getItem( STORAGE_KEY );
-		if ( savedProject ) loadProject( JSON.parse( savedProject ) );
+		const savedProject = JSON.parse( localStorage.getItem( STORAGE_KEY ) || 'null' );
+		if ( Array.isArray( savedProject ) ) loadProject( savedProject );
+		else if ( savedProject ) loadProject( savedProject.glyphs, savedProject.pathNames );
 	} catch ( error ) {
 		saveStatus.textContent = 'Saved project could not be loaded.';
 	}

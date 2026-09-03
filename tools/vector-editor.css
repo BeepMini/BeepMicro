@@ -12,6 +12,8 @@ section { margin-bottom: 20px; padding: 16px; border: 1px solid #293352; border-
 .toolbar, .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
 button { border: 1px solid #42547f; border-radius: 6px; padding: 8px 10px; background: #1e2946; color: inherit; font: inherit; cursor: pointer; }
 button:hover, button.active { border-color: #72e6ff; background: #27375c; }
+.subtle-button { border-color: #2c3654; background: transparent; color: #9cabc9; font-size: .82rem; }
+.subtle-button:hover { border-color: #536795; background: #1a223a; color: #e8edff; }
 button:focus-visible, input:focus-visible { outline: 2px solid #ff7ac1; outline-offset: 2px; }
 canvas { display: block; width: 100%; height: auto; border: 1px solid #35456b; border-radius: 6px; background: #050816; touch-action: none; }
 label { display: grid; gap: 5px; margin: 10px 0; color: #c4cfea; }
