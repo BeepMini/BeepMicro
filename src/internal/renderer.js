@@ -535,6 +535,46 @@
 
 
 	/**
+	 * Draw a quadratic Bezier curve into the glowing vector layer.
+	 *
+	 * The control point pulls the otherwise straight line towards itself. Curves
+	 * share line options, zoom, culling, screen-space UI drawing, and glow with
+	 * `bm.Draw.line()`. The whole curve remains within the three supplied points,
+	 * so their bounding box is a safe and compact culling bound.
+	 *
+	 * @param {number} x1 Curve start horizontal position
+	 * @param {number} y1 Curve start vertical position
+	 * @param {number} controlX Horizontal control-point position
+	 * @param {number} controlY Vertical control-point position
+	 * @param {number} x2 Curve end horizontal position
+	 * @param {number} y2 Curve end vertical position
+	 * @param {Object} [options={}] Stroke options accepted by bm.Draw.line()
+	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
+	 * @returns {void}
+	 */
+	bm.Draw.curve = function( x1, y1, controlX, controlY, x2, y2, options = {} ) {
+
+		if ( !isVisible(
+			Math.min( x1, controlX, x2 ),
+			Math.min( y1, controlY, y2 ),
+			Math.max( x1, controlX, x2 ),
+			Math.max( y1, controlY, y2 ),
+			options.screen
+		) ) return;
+
+		const context = ensureLineLayer( options.screen );
+
+		prepareLineContext( context, options );
+		context.beginPath();
+		context.moveTo( x1, y1 );
+		context.quadraticCurveTo( controlX, controlY, x2, y2 );
+		context.stroke();
+		context.restore();
+
+	};
+
+
+	/**
 	 * Draw a circle primitive into the glowing vector layer.
 	 *
 	 * @param {number} x Circle centre horizontal position

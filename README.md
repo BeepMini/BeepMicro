@@ -94,7 +94,7 @@ bm.Draw.asset( ship, x, y, { scale: 4, width: 1 } );
 
 ## Off-screen culling
 
-Assets, lines, and circles outside the logical canvas are skipped automatically.
+Assets, lines, curves, and circles outside the logical canvas are skipped automatically.
 Assets use a radius calculated once when they are created, so rotated or scaled
 objects remain safe to cull. `CULL_BUFFER` keeps drawing slightly beyond the
 edge, avoiding visible popping for fast-moving objects:
@@ -108,12 +108,13 @@ Objects supplied as ordinary `bm.asset()` assets are covered automatically.
 ## Line styles
 
 The optional `lineStyles` module adds two fixed arcade-style outline presets.
-They work with assets, lines, circles, and vector text. Their spacing stays
+They work with assets, lines, curves, circles, and vector text. Their spacing stays
 the same on screen when an asset is scaled, and grows proportionally with line
 width so every preset keeps its intended look:
 
 ```js
 bm.Draw.line( 30, 90, 610, 90, { style: 'dashed' } );
+bm.Draw.curve( 30, 150, 320, 40, 610, 150, { style: 'dotted' } );
 bm.Draw.circle( 320, 180, 60, { style: 'dotted' } );
 ```
 

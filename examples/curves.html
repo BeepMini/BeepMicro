@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Curves</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Curves</h1>
+		<canvas id="game" width="640" height="420"></canvas>
+		<p>Draw a compact quadratic Bezier curve with one control point.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates solid and styled quadratic Bezier vector curves. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			let time = 0;
+
+			bm.init( { canvas } );
+
+
+			/** Advance the moving control point used to make the curve shape clear. */
+			function update( deltaTime ) {
+
+				time += deltaTime;
+
+			}
+
+
+			/** Draw the curve, its end points, and a faint control-point guide. */
+			function render() {
+
+				const controlY = 180 + Math.sin( time * 1.5 ) * 90;
+
+				bm.Draw.clear();
+				bm.Draw.text( 'QUADRATIC CURVE', 320, 48, {
+					align: 'center', size: 18, colour: '#77e8ff', screen: true,
+				} );
+				bm.Draw.text( 'START  •  CONTROL  •  END', 320, 76, {
+					align: 'center', size: 12, colour: '#6f86ad', screen: true,
+				} );
+
+				// The guide makes the single control point easy to understand.
+				bm.Draw.line( 100, 300, 320, controlY, { colour: '#314465', style: 'dashed' } );
+				bm.Draw.line( 320, controlY, 540, 300, { colour: '#314465', style: 'dashed' } );
+				bm.Draw.curve( 100, 300, 320, controlY, 540, 300, {
+					colour: '#ffcf70', width: 3,
+				} );
+
+				bm.Draw.circle( 100, 300, 5, { colour: '#77e8ff', fill: '#77e8ff' } );
+				bm.Draw.circle( 320, controlY, 5, { colour: '#ff7696', fill: '#ff7696' } );
+				bm.Draw.circle( 540, 300, 5, { colour: '#b8ff97', fill: '#b8ff97' } );
+
+				bm.Draw.curve( 100, 365, 320, 305, 540, 365, {
+					colour: '#bf9cff', width: 2, style: 'dotted',
+				} );
+
+			}
+
+
+			bm.frame( update, render );
+		} )();
+	</script>
+</body>
+</html>
