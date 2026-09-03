@@ -3,9 +3,9 @@
 	/**
 	 * Vector drawing and final-frame presentation.
 	 *
-	 * Artwork is first drawn to a private line canvas. The visible canvas then
-	 * receives several blurred screen-blended copies followed by the sharp lines.
-	 * This makes glow automatic and keeps every asset visually consistent.
+	 * Artwork is drawn once to a private line canvas. Each stroke creates its own
+	 * additive Canvas shadow glow before its crisp line is added on top. This keeps
+	 * the final presentation pass tiny while leaving solid fills clean and sharp.
 	 */
 	bm.Draw = {};
 
@@ -251,7 +251,7 @@
 
 
 	/**
-	 * Create or resize the off-screen line layer to match the game canvas.
+	 * Create or resize the off-screen vector layer to match the game canvas.
 	 *
 	 * @returns {CanvasRenderingContext2D} Context used for vector commands
 	 * @private
@@ -312,7 +312,7 @@
 
 
 	/**
-	 * Save and configure a context for drawing one crisp vector primitive.
+	 * Save and configure a context for drawing one vector primitive.
 	 *
 	 * Keeping the common stroke state here makes assets, lines and circles behave
 	 * consistently. The caller must restore the context once its drawing is done.
@@ -322,7 +322,7 @@
 	 * @param {string} [options.colour='#ffffff'] Stroke colour
 	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Stroke width in pixels
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
-	 * @param {boolean} [options.additive=false] Use lighter blend mode
+	 * @param {boolean} [options.additive=false] Use lighter blend mode for the crisp stroke
 	 * @returns {void}
 	 * @private
 	 */
@@ -336,7 +336,52 @@
 		// configured screen-pixel thickness just as they do for asset scaling.
 		context.lineWidth = ( options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ] ) / zoom;
 		context.globalAlpha = ( options.alpha ?? 1 ) * drawAlpha;
+		// Fills must remain normal. The glow and final sharp-stroke passes choose
+		// their individual blend modes after any fill has been painted.
+		context.globalCompositeOperation = 'source-over';
+
+	}
+
+
+	/**
+	 * Paint one Canvas drawing operation's shadow glow and then its crisp version.
+	 *
+	 * Canvas shadows are generated as the stroke is drawn, eliminating the old
+	 * full-canvas blur passes. It is shared by paths, dots, and browser text so
+	 * their glow state cannot drift apart. The glow pass is always additive;
+	 * `additive` only changes the final crisp operation.
+	 *
+	 * @param {CanvasRenderingContext2D} context Configured vector-layer context
+	 * @param {Object} options Original vector draw options
+	 * @param {string|CanvasGradient|CanvasPattern} colour Default glow colour
+	 * @param {Function} draw Canvas operation to perform for each pass
+	 * @returns {void}
+	 * @private
+	 */
+	function drawWithGlow( context, options, colour, draw ) {
+
+		const alpha = context.globalAlpha;
+		const glowAmount = alpha * bm.CONFIG[ CONFIG_GLOW_ALPHA ] * glowStrength;
+		// Omitted glow follows the line colour; a CSS colour overrides only the
+		// shadow, while false is useful for quiet HUD and background artwork.
+		if ( options.glow !== false && glowAmount > 0 ) {
+			context.globalCompositeOperation = 'lighter';
+			context.shadowColor = options.glow || colour;
+			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
+
+			// Canvas clamps alpha at one. Repeating only the glow pass lets strengths
+			// above one become brighter as well as wider without affecting crisp art.
+			for ( let amount = glowAmount; amount > 0; amount-- ) {
+				context.globalAlpha = Math.min( 1, amount );
+				draw();
+			}
+		}
+
+		context.shadowBlur = 0;
+		context.shadowColor = 'transparent';
+		context.globalAlpha = alpha;
 		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
+		draw();
 
 	}
 
@@ -394,6 +439,7 @@
 	 * @private
 	 */
 	bm.Draw._prepareLineContext = prepareLineContext;
+	bm.Draw._drawWithGlow = drawWithGlow;
 
 
 	/**
@@ -433,7 +479,7 @@
 		// Canvas scales line width with coordinates. Divide to keep pixel width fixed.
 		context.lineWidth /= Math.abs( scale );
 
-		strokePaths( context, asset.paths, options.fill, options.forceFill );
+		strokePaths( context, asset.paths, options.fill, options.forceFill, options );
 
 		context.restore();
 
@@ -447,10 +493,11 @@
 	 * @param {number[][][]} paths Vector paths with straight or quadratic segments
 	 * @param {string} [fill] Optional fill colour for closed paths
 	 * @param {boolean} [forceFill=false] Fill open paths by closing them visually
+	 * @param {Object} options Original vector draw options
 	 * @returns {void}
 	 * @private
 	 */
-	function strokePaths( context, paths, fill, forceFill = false ) {
+	function strokePaths( context, paths, fill, forceFill = false, options = {} ) {
 
 		for ( const path of paths ) {
 
@@ -469,7 +516,7 @@
 				// colour even when its containing asset uses a separate fill colour.
 				// This also keeps dots visible on force-filled assets.
 				context.fillStyle = context.strokeStyle;
-				context.fill();
+				drawWithGlow( context, options, context.fillStyle, () => context.fill() );
 				continue;
 			}
 
@@ -496,11 +543,13 @@
 			// Open artwork normally stays open. forceFill deliberately closes only the
 			// filled area, leaving the original stroke path unchanged.
 			if ( fill && ( isClosed || forceFill ) ) {
+				// A preceding additive crisp stroke must never affect this path's fill.
+				context.globalCompositeOperation = 'source-over';
 				context.fillStyle = fill;
 				context.fill();
 			}
 
-			context.stroke();
+			drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 
 		}
 
@@ -528,7 +577,7 @@
 		context.beginPath();
 		context.moveTo( x1, y1 );
 		context.lineTo( x2, y2 );
-		context.stroke();
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
@@ -568,7 +617,7 @@
 		context.beginPath();
 		context.moveTo( x1, y1 );
 		context.quadraticCurveTo( controlX, controlY, x2, y2 );
-		context.stroke();
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
@@ -600,14 +649,14 @@
 			context.fill();
 		}
 
-		context.stroke();
+		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
 
 
 	/**
-	 * Composite the blurry glow layers and crisp line layer to the visible canvas.
+	 * Present the completed vector layer and its solid background to the canvas.
 	 *
 	 * @returns {void}
 	 */
@@ -645,23 +694,8 @@
 			bm.Core.canvas.height + shakeAmount * 2
 		);
 
-		// Several blur radii create a bright close halo and a wider soft bloom.
-		context.globalCompositeOperation = 'screen';
-		context.globalAlpha = Math.min( 1, bm.CONFIG[ CONFIG_GLOW_ALPHA ] * glowStrength );
-
-		if ( context.globalAlpha > 0 ) {
-			for ( const blur of bm.CONFIG[ CONFIG_GLOW_BLURS ] ) {
-				// Wider glow uses a square-root curve so high strengths remain attractive
-				// rather than becoming an impractically soft full-screen blur.
-				context.filter = `blur(${blur * resolution * Math.max( .2, Math.sqrt( glowStrength ) )}px)`;
-
-				context.drawImage( lineCanvas, 0, 0 );
-
-			}
-
-		}
-
-		// Draw the original artwork sharply over the glow.
+		// Glow has already been created while each vector was stroked, so presenting
+		// a frame is now one direct copy rather than several full-canvas blur passes.
 		context.filter = 'none';
 		context.globalCompositeOperation = 'source-over';
 		context.globalAlpha = 1;

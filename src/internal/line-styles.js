@@ -75,9 +75,10 @@
 	}
 
 
-	// Asset options are fourth; primitive options are fifth and fourth respectively.
+	// Asset options are fourth; primitive options follow their coordinate arguments.
 	addStyleSupport( 'asset', 3, true );
 	addStyleSupport( 'line', 4 );
+	addStyleSupport( 'curve', 6 );
 	addStyleSupport( 'circle', 3 );
 
 } )( bm );

@@ -9,7 +9,7 @@ const CONFIG_CANVAS_HEIGHT = 2;
 const CONFIG_RESOLUTION = 3;
 const CONFIG_BACKGROUND = 4;
 const CONFIG_GLOW_STRENGTH = 5;
-const CONFIG_GLOW_BLURS = 6;
+const CONFIG_GLOW_BLUR = 6;
 const CONFIG_GLOW_ALPHA = 7;
 const CONFIG_TEXT_RENDERER = 8;
 const CONFIG_TEXT_FONT = 9;
@@ -35,8 +35,8 @@ const CONFIG_SCREENSHOT_KEY = 14;
 		2, // Physical pixels used for each logical game coordinate.
 		'#050816', // Background used when Draw.clear() has no colour.
 		1, // Normal glow multiplier; zero disables only the glow bloom.
-		[ 3, 9, 18 ], // Blur radii layered together for soft vector glow.
-		.6, // Opacity of glow layers before GLOW_STRENGTH is applied.
+		16, // Canvas shadow-blur radius used for vector glow.
+		1, // Opacity of the additive glow stroke before GLOW_STRENGTH is applied.
 		'vector', // Text backend used by Draw.text(): 'vector' or 'canvas'.
 		'16px monospace', // Browser font used when TEXT_RENDERER is 'canvas'.
 		32, // Extra logical pixels outside the canvas allowed before culling.

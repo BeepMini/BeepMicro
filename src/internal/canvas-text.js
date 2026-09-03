@@ -68,7 +68,14 @@
 		context.textBaseline = options.baseline || 'alphabetic';
 
 		for ( let lineIndex = 0; lineIndex < lines.length; lineIndex++ ) {
-			context.fillText( lines[ lineIndex ], x, y + lineIndex * lineHeight );
+			// Browser text is filled rather than path-stroked, but uses the same
+			// shared shadow and crisp-pass sequence as every vector primitive.
+			bm.Draw._drawWithGlow(
+				context,
+				options,
+				context.fillStyle,
+				() => context.fillText( lines[ lineIndex ], x, y + lineIndex * lineHeight )
+			);
 		}
 
 		const width = Math.max( ...lines.map( line => context.measureText( line ).width ) );

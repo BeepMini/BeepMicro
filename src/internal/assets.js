@@ -1,12 +1,6 @@
 ( function( bm ) {
 
 	/**
-	 * Namespace for native vector asset support.
-	 */
-	bm.Assets = {};
-
-
-	/**
 	 * Create a native BeepMicro vector asset.
 	 *
 	 * A path starts with an integer `[x, y]` point. Later `[x, y]` entries draw

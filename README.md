@@ -304,13 +304,14 @@ bm.setAlpha( 1 );      // Restore normal opacity immediately.
 
 ## Glow
 
-Glow is always enabled: BeepMicro blurs the complete vector layer and adds it
-behind the sharp artwork at the end of every rendered frame. Configure it once:
+Glow is always enabled: each vector stroke uses an additive Canvas shadow,
+then draws its sharp outline on top. This avoids full-canvas blur passes and
+keeps solid fills clear. Configure it once:
 
 ```js
 bm.CONFIG[ CONFIG_LINE_WIDTH ] = 1.5;
-bm.CONFIG[ CONFIG_GLOW_BLURS ] = [ 3, 9, 18 ];
-bm.CONFIG[ CONFIG_GLOW_ALPHA ] = 0.6;
+bm.CONFIG[ CONFIG_GLOW_BLUR ] = 16;
+bm.CONFIG[ CONFIG_GLOW_ALPHA ] = 1;
 ```
 
 Change it temporarily for gameplay feedback. Strength `1` is the configured
@@ -320,6 +321,14 @@ its duration for the complete rise-and-return cycle:
 ```js
 bm.setGlow( 1.8, 0.25 );
 bm.pulseGlow( 3, 0.6 );
+```
+
+Glow normally follows the line or text colour. Override only the glow colour,
+or disable it for one quiet primitive without changing the global setting:
+
+```js
+bm.Draw.circle( 80, 80, 24, { colour: '#ffffff', glow: '#ff68ad' } );
+bm.Draw.line( 20, 20, 620, 20, { colour: '#314465', glow: false } );
 ```
 
 ## Examples
