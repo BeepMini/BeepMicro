@@ -28,7 +28,10 @@ const MODULES = {
 	math:       { file: 'src/internal/math.js',         deps: [ 'core', 'utilities' ] },
 	assets:     { file: 'src/internal/assets.js',       deps: [ 'core', 'utilities' ] },
 	shapes:     { file: 'src/internal/shapes.js',       deps: [ 'assets' ] },
-	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities', 'assets' ] },
+	// Renderer consumes ready-made asset objects but never creates them. Keeping
+	// assets separate saves bytes for games that draw only lines, curves, circles,
+	// or Canvas text; game use of bm.asset() still includes it automatically.
+	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities' ] },
 	lineStyles: { file: 'src/internal/line-styles.js',  deps: [ 'renderer' ] },
 	vectorText: { file: 'src/internal/vector-text.js',  deps: [ 'renderer', 'fontData' ] },
 	canvasText: { file: 'src/internal/canvas-text.js',  deps: [ 'renderer' ] },
@@ -42,7 +45,9 @@ const MODULES = {
 	input:      { file: 'src/internal/input.js',        deps: [ 'core' ] },
 	collision:  { file: 'src/internal/collision.js',    deps: [ 'core', 'math' ] },
 	particles:  { file: 'src/internal/particles.js',    deps: [ 'core', 'math', 'renderer' ] },
-	particlesExplode: { file: 'src/internal/particles-explode.js', deps: [ 'particles' ] },
+	// Explosion fragments call bm.asset() directly, so retain the asset module
+	// even when their parent particle module is used without shape assets.
+	particlesExplode: { file: 'src/internal/particles-explode.js', deps: [ 'particles', 'assets' ] },
 	audio:      { file: 'src/internal/audio.js',        deps: [ 'core' ] },
 };
 
