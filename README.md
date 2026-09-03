@@ -36,6 +36,16 @@ only follows statically written references such as `bm.Draw` and `bm.Input`;
 if a game accesses an API through `bm[ name ]`, use a normal explicit module
 build.
 
+For an extra size-focused jam build, add `--jam`:
+
+```bash
+npm run build -- --game game.js --out build/game.min.js --jam
+```
+
+This additionally shortens property names beginning with `_`, such as
+`player._cooldown`. Use that naming convention only for private game state;
+quoted properties and public BeepMicro APIs keep their original names.
+
 The complete build writes `dist/beepmicro.js` and `dist/beepmicro.min.js`.
 Source JSDoc and explanatory comments are removed from the compact output.
 
@@ -47,8 +57,8 @@ fast displays to present more often. A maximum of five catch-up updates is run
 after a slow frame, avoiding a runaway loop on a busy device.
 
 ```js
-bm.CONFIG.UPDATE_RATE = 60;
-bm.CONFIG.MAX_UPDATES_PER_FRAME = 5;
+bm.CONFIG[ CONFIG_UPDATE_RATE ] = 60;
+bm.CONFIG[ CONFIG_MAX_UPDATES_PER_FRAME ] = 5;
 ```
 
 Scene-driven games receive this automatically: the active scene's `update(dt)`
@@ -58,9 +68,10 @@ future interpolation helpers.
 
 ## Screenshots
 
-Build the optional screenshot module with `npm run build -- screenshot` to
-press <kbd>0</kbd> and download the current canvas as a timestamped PNG. Change
-`bm.CONFIG.SCREENSHOT_KEY` after loading the module if a game needs a different
+Build the optional screenshot module with
+`npm run build -- screenshot --out build/beepmicro.min.js` to press <kbd>0</kbd>
+and download the current canvas as a timestamped PNG. Change
+`bm.CONFIG[ CONFIG_SCREENSHOT_KEY ]` after loading the module if a game needs a different
 shortcut. The complete bundle includes screenshots; tailored jam builds omit
 them unless `bm.screenshot()` is used.
 
@@ -77,17 +88,48 @@ Vector strokes retain the same on-screen thickness as assets scale. The default
 is 1.5 pixels and may be set globally or per draw:
 
 ```js
-bm.CONFIG.LINE_WIDTH = 2;
+bm.CONFIG[ CONFIG_LINE_WIDTH ] = 2;
 bm.Draw.asset( ship, x, y, { scale: 4, width: 1 } );
 ```
 
-## Configuration
+## Off-screen culling
 
-All library defaults live in [src/config.js](src/config.js) and are available
-through `bm.CONFIG`. For example, change the default clear colour for a game:
+Assets, lines, and circles outside the logical canvas are skipped automatically.
+Assets use a radius calculated once when they are created, so rotated or scaled
+objects remain safe to cull. `CULL_BUFFER` keeps drawing slightly beyond the
+edge, avoiding visible popping for fast-moving objects:
 
 ```js
-bm.CONFIG.BACKGROUND = '#101020';
+bm.CONFIG[ CONFIG_CULL_BUFFER ] = 48; // Default: 32 logical pixels
+```
+
+Objects supplied as ordinary `bm.asset()` assets are covered automatically.
+
+## Line styles
+
+The optional `lineStyles` module adds two fixed arcade-style outline presets.
+They work with assets, lines, circles, and vector text. Their spacing stays
+the same on screen when an asset is scaled, and grows proportionally with line
+width so every preset keeps its intended look:
+
+```js
+bm.Draw.line( 30, 90, 610, 90, { style: 'dashed' } );
+bm.Draw.circle( 320, 180, 60, { style: 'dotted' } );
+```
+
+Use `solid` (the default), `dashed`, or `dotted`. The presets intentionally do
+not expose custom lengths, gaps, or offsets. Literal `style: 'dashed'` and
+`style: 'dotted'` options are detected automatically in game builds; otherwise
+include `lineStyles` explicitly.
+
+## Configuration
+
+All library defaults live in [src/config.js](src/config.js). `bm.CONFIG` is a
+compact array, while named `CONFIG_*` constants provide readable indexes. For
+example, change the default clear colour for a game:
+
+```js
+bm.CONFIG[ CONFIG_BACKGROUND ] = '#101020';
 bm.Draw.clear();
 ```
 
@@ -117,8 +159,29 @@ Use `bm.getWidth()` and `bm.getHeight()` (or `bm.Core.width` and
 `bm.Core.height`) for logical game dimensions. The canvas's `width` and
 `height` attributes report the physical output size.
 
-`bm.Draw.textWidth( text, options )` returns the on-screen width of the
-built-in vector font. It is useful when placing UI elements beside centred text.
+## Render zoom
+
+Change the centred world-camera scale without changing logical coordinates,
+physics, collision, or level data:
+
+```js
+bm.CONFIG[ CONFIG_ZOOM ] = 1.5;
+```
+
+The default is `1`. Values below `1` pull the camera back and reveal more world
+coordinates; values above `1` zoom in. Pointer and touch positions are converted
+back through the same zoom, so existing game input continues to use normal
+logical coordinates.
+
+Draw fixed interface elements with `screen: true`; menus and high-score tables
+already do this by default:
+
+```js
+bm.Draw.text( 'SCORE 100', 20, 20, { screen: true } );
+```
+
+`bm.Draw.textWidth( text, options )` returns the on-screen width of the active
+text backend. It is useful when placing UI elements beside centred text.
 
 ## Ready-made vector shapes
 
@@ -135,6 +198,24 @@ bm.Particles.add( {
 Use `bm.Shapes.dot`, `bm.Shapes.line( length )`, `bm.Shapes.square( size )`,
 `bm.Shapes.cross( size )`, or `bm.Shapes.polygon( sides, radius )`.
 
+## Filled vector shapes
+
+Add a solid interior behind the normal vector outline with `fill`.
+Assets fill only paths whose final point repeats their first point, leaving open
+line artwork unchanged. Circles are always closed:
+
+```js
+bm.Draw.asset( bm.Shapes.square( 30 ), x, y, {
+	colour: '#77e8ff',
+	fill: '#153f59',
+} );
+
+bm.Draw.circle( x, y, 20, { colour: '#ffffff', fill: '#401c45' } );
+```
+
+Use `forceFill: true` when an intentionally open path should still fill by
+closing its interior visually; its outline remains unchanged.
+
 ## Rotation
 
 Rotate an asset around its registration point by supplying an angle in radians:
@@ -150,15 +231,31 @@ Set `originX` and `originY` when creating the asset to choose its rotation pivot
 Convert pointer events with `bm.pointerPosition(event)`. This accounts for CSS
 canvas scaling and returns the game’s internal canvas coordinates.
 
+## Text backends
+
+All UI-facing code—including menus and high scores—uses `bm.Draw.text()` and
+`bm.Draw.textWidth()`. Choose its backend once before starting the game:
+
+```js
+bm.CONFIG[ CONFIG_TEXT_RENDERER ] = 'canvas';
+bm.CONFIG[ CONFIG_TEXT_FONT ] = '16px monospace';
+```
+
+The default is `vector`. When building from a game script, the builder detects
+`CONFIG[ CONFIG_TEXT_RENDERER ] = 'canvas'` and includes the canvas backend
+instead of the vector font data. This keeps menu and high-score UI available in
+small games.
+
 ## Vector fonts
 
-BeepMicro's compact capitals font is included automatically with the renderer.
-`bm.Draw.text()` always uses it, including existing UI in the example games;
-Canvas text is not used. Text is converted to uppercase, and spaces simply use
-the font's normal advance without drawing a glyph. Glyph dimensions and their
-advances are calculated once when a font loads, so narrow characters such as
-`I` naturally take less horizontal space. Set a glyph's `advance` explicitly
-to override that result, for example for a space or decorative punctuation.
+The optional `vectorText` module adds `bm.Draw.vectorText()` and the compact
+built-in capitals font through the generic text facade. It depends on the
+font-data module, so canvas-text games do not include glyph data. Text is
+converted to uppercase, and spaces simply use the font's normal advance without
+drawing a glyph. Glyph dimensions and their advances are calculated once when a
+font loads, so narrow characters such as `I` naturally take less horizontal
+space. Set a glyph's `advance` explicitly to override that result, for example
+for a space or decorative punctuation.
 
 Create a custom capitals-only font with the fourth `bm.Font.create` argument
 set to `true`. Its input text is converted to uppercase automatically:
@@ -166,6 +263,22 @@ set to `true`. Its input text is converted to uppercase automatically:
 ```js
 const font = bm.Font.create( glyphs, 3, 6, true );
 ```
+
+## Browser canvas text
+
+The optional `canvasText` module uses a browser system font without including
+the vector-font data. Its direct API mirrors `vectorText()`: pass a Canvas 2D
+font shorthand as the first argument. It draws into the vector line layer, so
+normal colour, alpha, additive blending, and glow options still work:
+
+```js
+bm.Draw.canvasText( '18px monospace', 'SCORE 100', 320, 32, {
+	align: 'center',
+	colour: '#77e8ff',
+} );
+```
+
+Use `bm.Draw.canvasTextWidth( '18px monospace', text )` to measure it.
 
 ## Vector destruction and screenshake
 
@@ -194,9 +307,9 @@ Glow is always enabled: BeepMicro blurs the complete vector layer and adds it
 behind the sharp artwork at the end of every rendered frame. Configure it once:
 
 ```js
-bm.CONFIG.LINE_WIDTH = 1.5;
-bm.CONFIG.GLOW_BLURS = [ 3, 9, 18 ];
-bm.CONFIG.GLOW_ALPHA = 0.6;
+bm.CONFIG[ CONFIG_LINE_WIDTH ] = 1.5;
+bm.CONFIG[ CONFIG_GLOW_BLURS ] = [ 3, 9, 18 ];
+bm.CONFIG[ CONFIG_GLOW_ALPHA ] = 0.6;
 ```
 
 Change it temporarily for gameplay feedback. Strength `1` is the configured
