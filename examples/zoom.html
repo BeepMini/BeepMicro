@@ -22,17 +22,16 @@
 			const world = { left: -320, top: -180, width: 1280, height: 720 };
 			const gridSize = 80;
 
-			bm.CONFIG.ZOOM = Number( control.value );
+			bm.CONFIG[ CONFIG_ZOOM ] = Number( control.value );
 			bm.init( { canvas } );
 			bm.Input.bind( 'left', [ 'ArrowLeft', 'KeyA' ] );
 			bm.Input.bind( 'right', [ 'ArrowRight', 'KeyD' ] );
 			bm.Input.bind( 'up', [ 'ArrowUp', 'KeyW' ] );
 
-
 		/** Change the camera scale while simulation coordinates stay fixed. */
 		control.addEventListener( 'input', () => {
 
-			bm.CONFIG.ZOOM = Number( control.value );
+			bm.CONFIG[ CONFIG_ZOOM ] = Number( control.value );
 
 		} );
 
@@ -94,7 +93,7 @@
 			bm.Draw.circle( 320, -90, 26, { colour: '#ffcf70', width: 2 } );
 			bm.Draw.circle( 320, 450, 26, { colour: '#ffcf70', width: 2 } );
 			bm.Draw.asset( ship, player.x, player.y, { angle: player.angle, colour: '#77e8ff', width: 2 } );
-			bm.Draw.text( `ZOOM ${bm.CONFIG.ZOOM.toFixed( 1 )}`, 320, 55, {
+			bm.Draw.text( `ZOOM ${bm.CONFIG[ CONFIG_ZOOM ].toFixed( 1 )}`, 320, 55, {
 				align: 'center',
 				size: 16,
 				colour: '#b8ff97',

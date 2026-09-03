@@ -78,15 +78,16 @@
 					width: 2,
 				} );
 
-				bm.Draw.text( 'OPEN PATHS STAY UNFILLED', 465, 270, {
+			bm.Draw.text( 'OPEN PATHS CAN FORCE-FILL', 465, 270, {
 					align: 'center',
 					size: 14,
 					colour: '#b8ff97',
 				} );
-				bm.Draw.asset( openLine, 465, 330, {
-					colour: '#b8ff97',
-					fill: '#264d29',
-					width: 2,
+			bm.Draw.asset( openLine, 465, 330, {
+				colour: '#b8ff97',
+				fill: '#264d29',
+				forceFill: true,
+				width: 2,
 				} );
 
 			}
