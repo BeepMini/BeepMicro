@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>BeepMicro Music Editor</title>
+	<link rel="stylesheet" href="vector-editor.css">
+</head>
+<body class="music-editor">
+	<header>
+		<h1>BeepMicro Music Editor</h1>
+		<p>Compose compact semitone-and-step tracks for the optional music module.</p>
+	</header>
+	<main>
+		<section class="workspace" aria-label="Music editor">
+			<div class="toolbar">
+				<button type="button" id="play">Play</button>
+				<button type="button" id="stop">Stop</button>
+				<button type="button" id="randomize">Randomize &amp; preview</button>
+				<button type="button" id="clear-notes">Clear track</button>
+				<label>Steps <input id="columns" type="number" min="4" max="128" value="32"></label>
+				<label>Pitch rows <input id="rows" type="number" min="12" max="48" value="24"></label>
+			</div>
+			<canvas id="roll" width="704" height="528" aria-label="Draw notes in the piano roll"></canvas>
+		</section>
+		<aside>
+			<section>
+				<h2>Tracks</h2>
+				<div id="track-list" class="path-list"></div>
+				<button type="button" id="add-track">Add track</button>
+				<button type="button" id="delete-track">Delete track</button>
+			</section>
+			<section>
+				<h2>Selected track</h2>
+				<label>Base Hz <input id="base" type="number" min="20" max="2000" step="5" value="110"></label>
+				<label>Length in steps <input id="length" type="number" min="1" max="64" value="2"></label>
+				<label>Waveform
+					<select id="wave">
+						<option value="triangle">Triangle</option>
+						<option value="sine">Sine</option>
+						<option value="square">Square</option>
+						<option value="sawtooth">Sawtooth</option>
+					</select>
+				</label>
+			</section>
+			<section>
+				<h2>Song</h2>
+				<label>Step seconds <input id="step" type="number" min="0.05" max="2" step="0.05" value="0.25"></label>
+				<label>Volume <input id="volume" type="number" min="0" max="1" step="0.05" value="0.15"></label>
+			</section>
+			<section>
+				<h2>Export</h2>
+				<p id="byte-count">0 bytes</p>
+				<textarea id="export-data" rows="8" readonly aria-label="Music export"></textarea>
+				<button type="button" id="copy-export">Copy music data</button>
+				<p class="hint" id="save-status">Saved automatically in this browser.</p>
+			</section>
+			<section>
+				<h2>Import</h2>
+				<p class="hint">Paste an exported track array to continue editing.</p>
+				<textarea id="import-data" rows="6" aria-label="Music import"></textarea>
+				<button type="button" id="load-import">Load music data</button>
+				<button type="button" id="clear-saved" class="subtle-button">Clear saved song</button>
+			</section>
+		</aside>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script src="music-editor.js"></script>
+</body>
+</html>

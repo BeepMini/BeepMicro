@@ -29,3 +29,10 @@ eight-column levels. Paint coloured bricks and directional arrow bricks, then
 copy its export as a new object in the game's `LEVELS` array. It saves the
 current level in local storage and can load a previously exported JSON level
 object for further editing.
+
+`music-editor.html` shares the vector editor's dark interface and exports the
+plain arrays used by `bm.Music.play()`. Select a track, draw notes in the
+piano-roll, then preview, copy, or import the result. **Randomize & preview**
+generates a short editable bass, chord, and melody starter song. The tool is
+never part of a game bundle; it saves its working project locally in the
+browser.
