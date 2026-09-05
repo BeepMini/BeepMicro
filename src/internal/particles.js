@@ -72,16 +72,21 @@
 	/**
 	 * Draw every active particle through the normal vector renderer.
 	 *
+	 * Optional offsets let particles remain in world coordinates while a camera
+	 * scrolls the view. Existing `bm.Particles.draw()` calls remain unchanged.
+	 *
+	 * @param {number} [offsetX=0] Horizontal camera offset to subtract
+	 * @param {number} [offsetY=0] Vertical camera offset to subtract
 	 * @returns {void}
 	 */
-	bm.Particles.draw = function() {
+	bm.Particles.draw = function( offsetX = 0, offsetY = 0 ) {
 
 		for ( const particle of particles ) {
 
 			bm.Draw.asset(
 				particle.asset,
-				particle.x,
-				particle.y,
+				particle.x - offsetX,
+				particle.y - offsetY,
 				{
 					...particle,
 					alpha: 1 - particle.age / particle.life,
