@@ -294,6 +294,12 @@ bm.shake( 8, 0.2 );
 ordinary `Particles.add()`, `update()`, and `draw()` effects only need
 `particles`.
 
+Particles can remain in world coordinates when a game scrolls a camera:
+
+```js
+bm.Particles.draw( cameraX, cameraY );
+```
+
 Fade all vector drawing together while preserving an individual asset's own
 `alpha` option:
 
@@ -312,7 +318,12 @@ keeps solid fills clear. Configure it once:
 bm.CONFIG[ CONFIG_LINE_WIDTH ] = 1.5;
 bm.CONFIG[ CONFIG_GLOW_BLUR ] = 16;
 bm.CONFIG[ CONFIG_GLOW_ALPHA ] = 1;
+bm.CONFIG[ CONFIG_GLOW_BLEND ] = 'lighter';
 ```
+
+`lighter` is the bright additive default. A game may instead use any Canvas
+blend mode, such as `'screen'` for gentler bloom or `'hard-light'` for stronger
+contrast.
 
 Change it temporarily for gameplay feedback. Strength `1` is the configured
 default; larger values make the bloom brighter and wider. `pulseGlow()` uses
@@ -330,6 +341,27 @@ or disable it for one quiet primitive without changing the global setting:
 bm.Draw.circle( 80, 80, 24, { colour: '#ffffff', glow: '#ff68ad' } );
 bm.Draw.line( 20, 20, 620, 20, { colour: '#314465', glow: false } );
 ```
+
+## Music
+
+The optional `music` module pre-schedules compact oscillator tracks. A track is
+`[ baseFrequency, noteLengthSteps, waveform, events ]`; its event array is
+`[ pitch, step, pitch, step, ... ]`, with pitches expressed as semitone offsets
+from the base frequency. Omitted events are rests, which keeps song data small.
+
+```js
+const MUSIC = [
+	[ 110, 2, 'triangle', [ 0, 0, 3, 2, 7, 4, 3, 6 ] ],
+	[ 55, 4, 'triangle', [ 0, 0, 7, 8 ] ],
+];
+
+// Call from a key press, pointer press, or menu selection.
+bm.Music.play( MUSIC, { step: .25, loop: 16, volume: .15 } );
+bm.Music.play(); // Stop the current song.
+```
+
+Music is detected automatically when a game uses `bm.Music`; otherwise it is
+not included in a tailored build.
 
 ## Examples
 
