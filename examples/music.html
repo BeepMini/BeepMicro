@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Music</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Music</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p><button id="play" type="button">Play loop</button> <button id="stop" type="button">Stop</button></p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates two compact tracks: a lead and a sparse bass accompaniment. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const song = [
+				[ 110, 2, 'triangle', [ 0, 0, 3, 2, 7, 4, 10, 7, 7, 9, 3, 12, 0, 14, 3, 16 ] ],
+				[ 55, 4, 'triangle', [ 0, 0, 7, 8, 0, 16 ] ],
+			];
+
+			bm.init( { canvas } );
+
+			/** Start only from the button's input gesture, as browsers require. */
+			document.querySelector( '#play' ).addEventListener( 'click', () => {
+				bm.Music.play( song, { step: .25, loop: 24, volume: .15 } );
+			} );
+
+			/** No song data stops both repeat scheduling and the audible phrase. */
+			document.querySelector( '#stop' ).addEventListener( 'click', () => bm.Music.play() );
+
+			/** Draw the source data's timeline without adding any game-specific logic. */
+			function render() {
+
+				bm.Draw.clear();
+				bm.Draw.text( 'COMPACT TRACK MUSIC', 320, 55, { align: 'center', size: 18, colour: '#77e8ff' } );
+				bm.Draw.text( 'EVENTS ARE SEMITONE, STEP PAIRS', 320, 88, { align: 'center', size: 12, colour: '#6f86ad' } );
+
+				for ( const track of song ) {
+					const events = track[ 3 ];
+					for ( let index = 0; index < events.length; index += 2 ) {
+						const x = 100 + events[ index + 1 ] * 18;
+						const y = 245 - events[ index ] * 7;
+
+						bm.Draw.circle( x, y, 4, { colour: track[ 0 ] === 110 ? '#77e8ff' : '#ffcf70', fill: track[ 0 ] === 110 ? '#77e8ff' : '#ffcf70' } );
+					}
+				}
+
+			}
+
+
+			bm.frame( undefined, render );
+		} )();
+	</script>
+</body>
+</html>
