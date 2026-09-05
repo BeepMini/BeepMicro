@@ -49,6 +49,9 @@ const MODULES = {
 	// even when their parent particle module is used without shape assets.
 	particlesExplode: { file: 'src/internal/particles-explode.js', deps: [ 'particles', 'assets' ] },
 	audio:      { file: 'src/internal/audio.js',        deps: [ 'core' ] },
+	// Music owns its small Web Audio context, keeping it optional for games that
+	// need no soundtrack and independent from the short sound-effect helper.
+	music:      { file: 'src/internal/music.js',        deps: [ 'core' ] },
 };
 
 
@@ -66,6 +69,7 @@ const API_MODULES = {
 	Highscores: 'highscores',
 	Input:      'input',
 	Math:       'math',
+	Music:      'music',
 	Menu:       'menu',
 	Particles:  'particles',
 	Scenes:     'scenes',
