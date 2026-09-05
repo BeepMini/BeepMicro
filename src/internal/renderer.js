@@ -365,7 +365,7 @@
 		// Omitted glow follows the line colour; a CSS colour overrides only the
 		// shadow, while false is useful for quiet HUD and background artwork.
 		if ( options.glow !== false && glowAmount > 0 ) {
-			context.globalCompositeOperation = 'lighter';
+			context.globalCompositeOperation = bm.CONFIG[ CONFIG_GLOW_BLEND ];
 			context.shadowColor = options.glow || colour;
 			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
 

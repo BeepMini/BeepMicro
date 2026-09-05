@@ -18,6 +18,7 @@ const CONFIG_ZOOM = 11;
 const CONFIG_UPDATE_RATE = 12;
 const CONFIG_MAX_UPDATES_PER_FRAME = 13;
 const CONFIG_SCREENSHOT_KEY = 14;
+const CONFIG_GLOW_BLEND = 15;
 
 
 /**
@@ -44,6 +45,7 @@ const CONFIG_SCREENSHOT_KEY = 14;
 		60, // Fixed number of game updates run each second.
 		5, // Maximum fixed updates processed after one slow display frame.
 		'Digit0', // Keyboard code used by the optional screenshot module.
+		'lighter', // Canvas blend mode used by all shadow-glow passes.
 	];
 
 } )( window.bm = window.bm || {} );
