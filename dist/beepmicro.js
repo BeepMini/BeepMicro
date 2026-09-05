@@ -18,6 +18,7 @@ const CONFIG_ZOOM = 11;
 const CONFIG_UPDATE_RATE = 12;
 const CONFIG_MAX_UPDATES_PER_FRAME = 13;
 const CONFIG_SCREENSHOT_KEY = 14;
+const CONFIG_GLOW_BLEND = 15;
 
 
 /**
@@ -44,6 +45,7 @@ const CONFIG_SCREENSHOT_KEY = 14;
 		60, // Fixed number of game updates run each second.
 		5, // Maximum fixed updates processed after one slow display frame.
 		'Digit0', // Keyboard code used by the optional screenshot module.
+		'lighter', // Canvas blend mode used by all shadow-glow passes.
 	];
 
 } )( window.bm = window.bm || {} );
@@ -952,7 +954,7 @@ const bm = window.bm = window.bm || {};
 		// Omitted glow follows the line colour; a CSS colour overrides only the
 		// shadow, while false is useful for quiet HUD and background artwork.
 		if ( options.glow !== false && glowAmount > 0 ) {
-			context.globalCompositeOperation = 'lighter';
+			context.globalCompositeOperation = bm.CONFIG[ CONFIG_GLOW_BLEND ];
 			context.shadowColor = options.glow || colour;
 			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
 
@@ -4189,16 +4191,21 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Draw every active particle through the normal vector renderer.
 	 *
+	 * Optional offsets let particles remain in world coordinates while a camera
+	 * scrolls the view. Existing `bm.Particles.draw()` calls remain unchanged.
+	 *
+	 * @param {number} [offsetX=0] Horizontal camera offset to subtract
+	 * @param {number} [offsetY=0] Vertical camera offset to subtract
 	 * @returns {void}
 	 */
-	bm.Particles.draw = function() {
+	bm.Particles.draw = function( offsetX = 0, offsetY = 0 ) {
 
 		for ( const particle of particles ) {
 
 			bm.Draw.asset(
 				particle.asset,
-				particle.x,
-				particle.y,
+				particle.x - offsetX,
+				particle.y - offsetY,
 				{
 					...particle,
 					alpha: 1 - particle.age / particle.life,
@@ -4340,10 +4347,10 @@ const bm = window.bm = window.bm || {};
 	 * @param {number} [frequency=440] Oscillator frequency in hertz
 	 * @param {number} [duration=0.08] Effect duration in seconds
 	 * @param {OscillatorType} [type='square'] Oscillator waveform
-	 * @param {number} [volume=0.04] Initial gain from 0 to 1
+	 * @param {number} [volume=1] Initial gain from 0 to 1
 	 * @returns {void}
 	 */
-	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 0.04 ) {
+	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 1 ) {
 
 		audioContext ||= new AudioContext();
 
@@ -4353,8 +4360,13 @@ const bm = window.bm = window.bm || {};
 		oscillator.type = type;
 		oscillator.frequency.value = frequency;
 
-		gain.gain.setValueAtTime( volume, audioContext.currentTime );
-		gain.gain.exponentialRampToValueAtTime( 0.001, audioContext.currentTime + duration );
+		// Direct assignment is sufficient before the oscillator starts and is
+		// smaller than scheduling an identical immediate gain event.
+		gain.gain.value = volume;
+		// Hold the audible body of a short effect, then fade only its final quarter
+		// so it remains clear without ending in an abrupt speaker click.
+		gain.gain.setValueAtTime( volume, audioContext.currentTime + duration * .75 );
+		gain.gain.linearRampToValueAtTime( 0.001, audioContext.currentTime + duration );
 
 		oscillator.connect( gain ).connect( audioContext.destination );
 		oscillator.start();
@@ -4362,4 +4374,103 @@ const bm = window.bm = window.bm || {};
 
 	};
 
+} )( bm );
+
+
+( function( bm ) {
+
+	/**
+	 * Tiny pre-scheduled Web Audio music playback.
+	 *
+	 * A song is an array of tracks. Each track is
+	 * `[ baseFrequency, noteLengthSteps, waveform, events ]`, where `events`
+	 * alternates semitone offset and integer start step. This leaves rests out of
+	 * the data completely, keeping exported songs small and editor-friendly.
+	 */
+	bm.Music = {};
+
+	let audioContext;
+	let loopTimer = 0;
+	let output;
+	let phraseStart = 0;
+
+
+	/**
+	 * Start one song and optionally loop its complete phrase.
+	 *
+	 * Call from a player gesture, such as a first key press or menu selection, to
+	 * satisfy browser audio rules. Track events are `[ pitch, step, ... ]`; pitch
+	 * is a semitone offset from the track's base frequency. Omit tracks to stop.
+	 *
+	 * @param {Array<[number, number, OscillatorType, number[]]>} [tracks] Song tracks
+	 * @param {Object} [options={}] Song-wide playback settings
+	 * @param {number} [options.step=.25] Seconds represented by one event step
+	 * @param {number} [options.loop=0] Phrase length in steps; zero plays once
+	 * @param {number} [options.volume=.15] Master volume from 0 to 1
+	 * @returns {void}
+	 */
+	bm.Music.play = function( tracks, options = {} ) {
+
+		// A new song always replaces the previous phrase. With no track data this
+		// compactly acts as the public stop command without a second API method.
+		clearTimeout( loopTimer );
+		loopTimer = 0;
+
+		if ( output ) {
+			output.gain.value = 0;
+			output.disconnect();
+			output = null;
+		}
+		phraseStart = 0;
+
+		if ( !tracks ) return;
+
+		audioContext ||= new AudioContext();
+		audioContext.resume();
+
+		const step = options.step ?? .25;
+		const loop = options.loop || 0;
+		const volume = options.volume ?? .15;
+		phraseStart = audioContext.currentTime + .05;
+
+
+		/** Schedule one phrase against Web Audio's stable clock. */
+		function playPhrase() {
+
+			const start = phraseStart;
+
+			// Keep the previous gain connected while the next phrase is scheduled a
+			// little early. Its voices are still audible until their exact end time.
+			output = audioContext.createGain();
+			output.gain.value = volume;
+			output.connect( audioContext.destination );
+
+			for ( const track of tracks ) {
+				const [ base, length, type, events ] = track;
+
+				for ( let index = 0; index < events.length; index += 2 ) {
+					const oscillator = audioContext.createOscillator();
+					const when = start + events[ index + 1 ] * step;
+
+					oscillator.type = type || 'triangle';
+					oscillator.frequency.value = base * 1.06 ** events[ index ];
+					oscillator.connect( output );
+					oscillator.start( when );
+					oscillator.stop( when + length * step );
+				}
+			}
+
+			if ( loop ) {
+				phraseStart += loop * step;
+				// Wake just before the next boundary, while the oscillator start times
+				// themselves stay locked to the absolute Web Audio clock.
+				loopTimer = setTimeout( playPhrase, Math.max( 0, ( phraseStart - audioContext.currentTime - .05 ) * 1000 ) );
+			}
+
+		}
+
+
+		playPhrase();
+
+	};
 } )( bm );
