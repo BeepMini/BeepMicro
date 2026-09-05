@@ -33,6 +33,9 @@ object for further editing.
 `music-editor.html` shares the vector editor's dark interface and exports the
 plain arrays used by `bm.Music.play()`. Select a track, draw notes in the
 piano-roll, then preview, copy, or import the result. **Randomize & preview**
-generates a short editable bass, chord, and melody starter song. The tool is
-never part of a game bundle; it saves its working project locally in the
-browser.
+generates editable bass, chord, and melody songs in atmospheric, arcade,
+racing, or shoot-em-up styles, with varied speed and phrase length. Songs use
+8- or 16-step sections in simple forms such as A–A–B–A, so later sections bring
+musical variation before the loop repeats. Generated songs resolve their final
+notes to the opening root chord for a smoother loop. The tool is never part of
+a game bundle; it saves its working project locally in the browser.

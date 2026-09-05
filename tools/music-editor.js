@@ -26,7 +26,7 @@
 
 	/** All mutable project state stays in one small, serialisable object. */
 	const state = {
-		tracks: [ { base: 110, length: 2, wave: 'triangle', notes: new Set( [ '0,12', '2,15', '4,19', '7,22' ] ) } ],
+		tracks: [ { name: 'Lead', base: 110, length: 2, wave: 'triangle', notes: new Set( [ '0,12', '2,15', '4,19', '7,22' ] ) } ],
 		trackIndex: 0,
 		columns: Number( columns.value ),
 		rows: Number( rows.value ),
@@ -99,13 +99,25 @@
 	}
 
 
+	/** Replace every note beginning at one step with a deliberate set of pitches. */
+	function setNotesAt( notes, column, pitches ) {
+
+		for ( const key of notes ) {
+			if ( Number( key.split( ',' )[ 0 ] ) === column ) notes.delete( key );
+		}
+
+		pitches.forEach( pitch => addNote( notes, column, pitch ) );
+
+	}
+
+
 	/**
 	 * Create a short, playable starting song from simple musical rules.
 	 *
 	 * The generator deliberately makes only three familiar parts. It chooses a
-	 * scale and chord progression, then derives bass, chord, and melody notes
-	 * from them. Its output is ordinary editor state, so every generated note is
-	 * immediately available for hand editing.
+	 * scale, chord progression, and a repeating song form, then derives bass,
+	 * chord, and melody notes from them. Its output is ordinary editor state, so
+	 * every generated note is immediately available for hand editing.
 	 */
 	function randomSong() {
 
@@ -115,9 +127,26 @@
 			{ name: 'pentatonic', notes: [ 0, 3, 5, 7, 10 ] },
 		];
 		const progressions = [ [ 0, 3, 4, 3 ], [ 0, 4, 5, 3 ], [ 0, 5, 3, 4 ] ];
+		const styles = [
+			{ name: 'atmospheric', barSteps: 8, step: [ .25, .3 ], bassEvery: 4, bassLength: 4, chordEvery: 8, chordLength: 8, melodyEvery: 2, melodyLength: 2, melodyChance: .72, waves: [ 'sine', 'triangle' ] },
+			{ name: 'arcade', barSteps: 8, step: [ .1, .15 ], bassEvery: 2, bassLength: 2, chordEvery: 4, chordLength: 4, melodyEvery: 1, melodyLength: 1, melodyChance: .68, waves: [ 'square', 'triangle' ] },
+			{ name: 'racing', barSteps: 4, step: [ .1, .15 ], bassEvery: 1, bassLength: 1, chordEvery: 2, chordLength: 2, melodyEvery: 1, melodyLength: 1, melodyChance: .8, waves: [ 'square', 'sawtooth' ] },
+			{ name: 'shoot-em-up', barSteps: 8, step: [ .1, .15 ], bassEvery: 2, bassLength: 2, chordEvery: 2, chordLength: 2, melodyEvery: 1, melodyLength: 1, melodyChance: .84, waves: [ 'square', 'sawtooth' ] },
+		];
 		const scale = choose( scales );
+		const style = choose( styles );
 		const root = choose( [ 0, 2, 4, 5, 7, 9, 11 ] );
 		const progression = choose( progressions );
+		const sectionSteps = choose( [ 8, 16 ] );
+		const form = choose( [ [ 'A', 'A', 'B', 'A' ], [ 'A', 'B', 'A', 'B' ], [ 'A', 'B', 'C', 'B' ] ] );
+		const barsPerSection = sectionSteps / style.barSteps;
+		const sectionVariations = { A: 0, B: 1, C: 2 };
+		const melodyVariations = {
+			A: [ 0, 1, 2, 4 ],
+			B: [ 1, 2, 3, 5 ],
+			C: [ 0, 2, 4, 6 ],
+		};
+		const melodyMotifs = {};
 		const bass = new Set();
 		const chords = new Set();
 		const melody = new Set();
@@ -129,35 +158,63 @@
 
 		}
 
-		progression.forEach( ( degree, bar ) => {
-			const start = bar * 8;
+		/** Create one rhythmic and melodic contour for every named song section. */
+		for ( const section of new Set( form ) ) {
+			melodyMotifs[ section ] = [];
+
+			for ( let offset = 0; offset < sectionSteps; offset += style.melodyEvery ) {
+				if ( Math.random() < style.melodyChance ) {
+					melodyMotifs[ section ].push( [ offset, choose( melodyVariations[ section ] ) ] );
+				}
+			}
+		}
+
+		for ( let bar = 0; bar < form.length * barsPerSection; bar++ ) {
+			const section = form[ Math.floor( bar / barsPerSection ) ];
+			const sectionBar = bar % barsPerSection;
+			// Reset the progression inside each section so repeated letters are true repeats.
+			const degree = progression[ ( sectionBar + sectionVariations[ section ] ) % progression.length ];
+			const start = bar * style.barSteps;
 			const chord = [ degree, degree + 2, degree + 4 ];
 
-			// Sustained chord tones make a clear harmonic guide for future edits.
-			chord.forEach( chordDegree => addNote( chords, start, pitchAt( chordDegree ) ) );
-
-			// Bass alternates the chord root and fifth to establish the pulse.
-			addNote( bass, start, pitchAt( degree ) );
-			addNote( bass, start + 4, pitchAt( degree + 4 ) );
-
-			// Melody uses chord tones most often, plus adjacent scale notes for motion.
-			for ( let offset = 0; offset < 8; offset += 2 ) {
-				if ( Math.random() < .72 ) addNote( melody, start + offset, pitchAt( degree + choose( [ 0, 1, 2, 4 ] ) ) );
+			// Chords can be long pads or short pulses, depending on the chosen style.
+			for ( let offset = 0; offset < style.barSteps; offset += style.chordEvery ) {
+				chord.forEach( chordDegree => addNote( chords, start + offset, pitchAt( chordDegree ) ) );
 			}
-		} );
+
+			// Bass alternates roots and fifths, with faster styles creating more pulse.
+			for ( let offset = 0; offset < style.barSteps; offset += style.bassEvery ) {
+				addNote( bass, start + offset, pitchAt( degree + ( offset / style.bassEvery % 2 ? 4 : 0 ) ) );
+			}
+
+			// Repeat the named section's motif while adapting it to each chord.
+			for ( const [ offset, variation ] of melodyMotifs[ section ] ) {
+				const localOffset = offset - sectionBar * style.barSteps;
+
+				if ( localOffset >= 0 && localOffset < style.barSteps ) addNote( melody, start + localOffset, pitchAt( degree + variation ) );
+			}
+		}
+
+		// Resolve every part to the opening tonic immediately before the loop restarts.
+		const totalSteps = form.length * sectionSteps;
+		setNotesAt( bass, totalSteps - style.bassLength, [ pitchAt( 0 ) ] );
+		setNotesAt( chords, totalSteps - style.chordLength, [ pitchAt( 0 ), pitchAt( 2 ), pitchAt( 4 ) ] );
+		setNotesAt( melody, totalSteps - style.melodyLength, [ pitchAt( 0 ) ] );
 
 		state.tracks = [
-			{ base: 55, length: 4, wave: 'triangle', notes: bass },
-			{ base: 110, length: 8, wave: 'triangle', notes: chords },
-			{ base: 220, length: 2, wave: choose( [ 'sine', 'square', 'triangle' ] ), notes: melody },
+			{ name: 'Bass', base: 55, length: style.bassLength, wave: 'triangle', notes: bass },
+			{ name: 'Chords', base: 110, length: style.chordLength, wave: 'triangle', notes: chords },
+			{ name: 'Melody', base: 220, length: style.melodyLength, wave: choose( style.waves ), notes: melody },
 		];
 		state.trackIndex = 0;
-		state.columns = 32;
+		state.columns = totalSteps;
 		state.rows = 36;
+		state.step = choose( style.step );
 		columns.value = state.columns;
 		rows.value = state.rows;
+		step.value = state.step;
 		draw();
-		saveStatus.textContent = `Generated a ${scale.name} starter song.`;
+		saveStatus.textContent = `Generated ${state.columns}-step ${style.name} ${scale.name} music in ${form.join( '–' )} form.`;
 
 	}
 
@@ -167,6 +224,8 @@
 
 		return {
 			tracks: musicTracks(),
+			// Names belong only to the editor, not the compact runtime music format.
+			trackNames: state.tracks.map( item => item.name ),
 			columns: state.columns,
 			rows: state.rows,
 			step: state.step,
@@ -197,7 +256,7 @@
 			throw new Error( 'Expected a non-empty exported track array.' );
 		}
 
-		state.tracks = project.tracks.map( item => {
+		state.tracks = project.tracks.map( ( item, index ) => {
 			if ( !Array.isArray( item ) || !Array.isArray( item[ 3 ] ) ) throw new Error( 'Each track needs compact note events.' );
 			const notes = new Set();
 
@@ -205,7 +264,13 @@
 				notes.add( `${item[ 3 ][ index + 1 ]},${item[ 3 ][ index ]}` );
 			}
 
-			return { base: Number( item[ 0 ] ) || 110, length: Number( item[ 1 ] ) || 1, wave: item[ 2 ] || 'triangle', notes };
+			return {
+				name: project.trackNames?.[ index ] || `Track ${index + 1}`,
+				base: Number( item[ 0 ] ) || 110,
+				length: Number( item[ 1 ] ) || 1,
+				wave: item[ 2 ] || 'triangle',
+				notes,
+			};
 		} );
 		state.trackIndex = 0;
 		state.columns = Number( project.columns ) || 32;
@@ -275,7 +340,7 @@
 			const button = document.createElement( 'button' );
 
 			button.type = 'button';
-			button.textContent = `TRACK ${index + 1} · ${item.base} HZ`;
+			button.textContent = `${item.name.toUpperCase()} · ${item.base} HZ`;
 			button.classList.toggle( 'active', index === state.trackIndex );
 			button.addEventListener( 'click', () => {
 				state.trackIndex = index;
@@ -412,7 +477,7 @@
 		draw();
 	} );
 	document.querySelector( '#add-track' ).addEventListener( 'click', () => {
-		state.tracks.push( { base: 55, length: 4, wave: 'triangle', notes: new Set() } );
+		state.tracks.push( { name: `Track ${state.tracks.length + 1}`, base: 55, length: 4, wave: 'triangle', notes: new Set() } );
 		state.trackIndex = state.tracks.length - 1;
 		draw();
 	} );
@@ -421,6 +486,14 @@
 		state.tracks.splice( state.trackIndex, 1 );
 		state.trackIndex = Math.min( state.trackIndex, state.tracks.length - 1 );
 		draw();
+	} );
+	document.querySelector( '#rename-track' ).addEventListener( 'click', () => {
+		const name = window.prompt( 'Track name', track().name );
+
+		if ( name?.trim() ) {
+			track().name = name.trim();
+			draw();
+		}
 	} );
 	document.querySelector( '#copy-export' ).addEventListener( 'click', () => navigator.clipboard.writeText( exportData.value ) );
 	document.querySelector( '#load-import' ).addEventListener( 'click', () => {
