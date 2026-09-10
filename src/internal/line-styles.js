@@ -23,12 +23,11 @@
 
 		const size = Math.max( .0001, Math.abs( scale ) || 1 );
 		const widthScale = Math.max( .1, Number( width ) || 0 ) / bm.CONFIG[ CONFIG_LINE_WIDTH ];
-		let pattern = [];
+		const pattern = style === 'dashed'
+			? [ DASH_LENGTH, DASH_GAP ]
+			: [ DOT_LENGTH, DOT_GAP ];
 
-		if ( style === 'dashed' ) pattern = [ DASH_LENGTH * widthScale / size, DASH_GAP * widthScale / size ];
-		if ( style === 'dotted' ) pattern = [ DOT_LENGTH * widthScale / size, DOT_GAP * widthScale / size ];
-
-		context.setLineDash( pattern );
+		context.setLineDash( pattern.map( value => value * widthScale / size ) );
 
 	}
 
@@ -52,9 +51,10 @@
 		bm.Draw[ method ] = function( ...args ) {
 
 			const options = args[ optionsIndex ] || {};
-			const style = options.style || 'solid';
+			const style = options.style;
 
-			if ( style === 'solid' ) return draw( ...args );
+			// Missing or unknown styles deliberately keep the ordinary solid stroke.
+			if ( style !== 'dashed' && style !== 'dotted' ) return draw( ...args );
 
 			const context = bm.Draw._getLineContext( options );
 			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
