@@ -32,6 +32,7 @@ const MODULES = {
 	// assets separate saves bytes for games that draw only lines, curves, circles,
 	// or Canvas text; game use of bm.asset() still includes it automatically.
 	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities' ] },
+	vignette:   { file: 'src/internal/vignette.js',     deps: [ 'renderer' ] },
 	lineStyles: { file: 'src/internal/line-styles.js',  deps: [ 'renderer' ] },
 	vectorText: { file: 'src/internal/vector-text.js',  deps: [ 'renderer', 'fontData' ] },
 	canvasText: { file: 'src/internal/canvas-text.js',  deps: [ 'renderer' ] },
@@ -81,6 +82,7 @@ const API_MODULES = {
 	setGlow:    'renderer',
 	shake:      'renderer',
 	screenshot: 'screenshot',
+	vignette:   'vignette',
 };
 
 

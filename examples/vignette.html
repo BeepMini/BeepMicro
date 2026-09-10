@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Vignette</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Vignette</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p>A brighter scene and edge artwork make the final-frame darkening easy to see.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrate the optional final-frame vignette over ordinary vector art. */
+		( function() {
+
+			const canvas = document.querySelector( '#game' );
+			let time = 0;
+
+			bm.init( { canvas } );
+			// The optional vignette module starts enabled at its default strength.
+
+
+			/** Advance the simple central vector pattern. */
+			function update( deltaTime ) {
+
+				time += deltaTime;
+
+			}
+
+
+			/** Draw a bright scene whose edge artwork is visibly darkened by the effect. */
+			function render() {
+
+				bm.Draw.clear( '#304f78' );
+				bm.Draw.circle( 320, 180, 72 + Math.sin( time * 2 ) * 10, { colour: '#77e8ff', width: 2 } );
+				bm.Draw.circle( 28, 38, 38, { colour: '#ffcf70', width: 3, fill: '#e7a93d' } );
+				bm.Draw.circle( 612, 322, 38, { colour: '#ff7696', width: 3, fill: '#c45082' } );
+				bm.Draw.circle( 616, 42, 28, { colour: '#b8ff97', width: 2 } );
+				bm.Draw.circle( 25, 320, 28, { colour: '#a994ff', width: 2 } );
+				bm.Draw.line( 0, 120, 110, 85, { colour: '#ffffff', width: 3 } );
+				bm.Draw.line( 530, 270, 640, 235, { colour: '#ffffff', width: 3 } );
+				bm.Draw.text( 'VIGNETTE', 320, 180, { align: 'center', size: 20, colour: '#b8ff97' } );
+
+			}
+
+
+			bm.frame( update, render );
+
+		} )();
+	</script>
+</body>
+</html>
