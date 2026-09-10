@@ -54,11 +54,9 @@
 			particle.x += particle.vx * deltaTime;
 			particle.y += particle.vy * deltaTime;
 			particle.angle += particle.spin * deltaTime;
-			particle.scale = bm.Math.lerp(
-				particle.startScale,
-				particle.endScale,
-				particle.age / particle.life
-			);
+			// Keep this tiny interpolation local so ordinary particles do not need
+			// to pull the otherwise optional math module into a jam build.
+			particle.scale = particle.startScale + ( particle.endScale - particle.startScale ) * particle.age / particle.life;
 
 			if ( particle.age >= particle.life ) {
 				particles.splice( index, 1 );

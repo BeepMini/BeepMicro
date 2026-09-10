@@ -195,14 +195,14 @@
 		const scores = bm.Highscores.load( listName ).slice( 0, options.limit || DEFAULT_LIMIT );
 		const drawOptions = { screen: true, ...options };
 
-		drawText( title, x, y, drawOptions );
+		bm.Draw.text( title, x, y, drawOptions );
 
 		for ( let index = 0; index < scores.length; index++ ) {
 
 			const entry = scores[ index ];
 			const line = `${index + 1}. ${entry.name}  ${entry.score}`;
 
-			drawText( line, x, y + ( index + 1 ) * lineHeight, drawOptions );
+			bm.Draw.text( line, x, y + ( index + 1 ) * lineHeight, drawOptions );
 
 		}
 
@@ -262,23 +262,6 @@
 			.toUpperCase()
 			.replace( /[^A-Z0-9!?.@#_-]/g, '' )
 			.slice( 0, 5 );
-
-	}
-
-
-	/**
-	 * Draw one line using the configured generic text renderer.
-	 *
-	 * @param {string} text Text to draw
-	 * @param {number} x Horizontal position
-	 * @param {number} y Vertical centre
-	 * @param {Object} options Display options
-	 * @returns {void}
-	 * @private
-	 */
-	function drawText( text, x, y, options ) {
-
-		bm.Draw.text( text, x, y, options );
 
 	}
 

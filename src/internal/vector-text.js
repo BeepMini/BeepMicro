@@ -35,16 +35,15 @@
 	bm.Draw.vectorTextWidth = function( font, text, options = {} ) {
 
 		const scale = options.scale ?? ( options.size || 16 ) / font.height;
-		const strokeWidth = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
+		const tracking = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
 		// Glyph advances already include the font's normal gap. Add the full
 		// physical outline width so heavy strokes always remain clearly separate.
-		const tracking = strokeWidth;
 		// Capitals-only fonts normalise once before measuring so their layout
 		// always matches the rendered glyphs.
 		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
 
 		// The stroke extends half its width beyond each horizontal edge.
-		return Math.max( ...lines.map( line => line ? vectorLineWidth( font, line, scale, tracking ) + strokeWidth : 0 ) );
+		return Math.max( ...lines.map( line => line ? vectorLineWidth( font, line, scale, tracking ) + tracking : 0 ) );
 
 	};
 
@@ -66,9 +65,8 @@
 		// deliberately normalises its capitals-only character set.
 		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
 		const align = options.align || 'left';
-		const strokeWidth = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
+		const tracking = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
 		// Keep the rendered layout identical to vectorTextWidth().
-		const tracking = strokeWidth;
 		let widest = 0;
 
 		for ( let lineIndex = 0; lineIndex < lines.length; lineIndex++ ) {
@@ -90,7 +88,7 @@
 				cursorX += ( glyph?.advance ?? font.advance ) * scale + ( characterIndex < line.length - 1 ? tracking : 0 );
 			}
 
-			widest = Math.max( widest, line ? advanceWidth + strokeWidth : 0 );
+			widest = Math.max( widest, line ? advanceWidth + tracking : 0 );
 		}
 
 		return widest;

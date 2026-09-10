@@ -82,7 +82,7 @@
 	 */
 	bm.setAlpha = function( alpha, duration = 0 ) {
 
-		const target = normaliseAlpha( alpha );
+		const target = bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
 
 		if ( duration <= 0 ) {
 			drawAlpha = target;
@@ -142,21 +142,6 @@
 		return Math.max( 0, Number( strength ) || 0 );
 
 	}
-
-
-	/**
-	 * Return a safe opacity value without allowing invisible negative drawing.
-	 *
-	 * @param {number} alpha Requested opacity
-	 * @returns {number} Opacity constrained from 0 to 1
-	 * @private
-	 */
-	function normaliseAlpha( alpha ) {
-
-		return bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
-
-	}
-
 
 	/**
 	 * Interpolate an animation amount without a sharp start or end.
@@ -251,6 +236,23 @@
 
 
 	/**
+	 * Return the active camera zoom for world or fixed-screen artwork.
+	 *
+	 * A single helper keeps drawing, culling, and stroke thickness in agreement
+	 * while allowing the minifier to share their otherwise repeated validation.
+	 *
+	 * @param {boolean} [screen=false] Whether the caller draws fixed UI space
+	 * @returns {number} Safe positive world-camera zoom
+	 * @private
+	 */
+	function cameraZoom( screen = false ) {
+
+		return screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+
+	}
+
+
+	/**
 	 * Create or resize the off-screen vector layer to match the game canvas.
 	 *
 	 * @returns {CanvasRenderingContext2D} Context used for vector commands
@@ -260,7 +262,7 @@
 
 		const canvas = bm.Core.canvas;
 		const resolution = bm.Core.resolution || 1;
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const zoom = cameraZoom( screen );
 
 		if ( !lineCanvas ) {
 			lineCanvas = document.createElement( 'canvas' );
@@ -328,7 +330,7 @@
 	 */
 	function prepareLineContext( context, options ) {
 
-		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const zoom = cameraZoom( options.screen );
 
 		context.save();
 		context.strokeStyle = options.colour || '#ffffff';
@@ -402,7 +404,7 @@
 	function isVisible( left, top, right, bottom, screen = false ) {
 
 		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const zoom = cameraZoom( screen );
 		const halfWidth = bm.Core.width / zoom / 2;
 		const halfHeight = bm.Core.height / zoom / 2;
 		const centreX = bm.Core.width / 2;
