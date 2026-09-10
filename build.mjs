@@ -25,8 +25,12 @@ const MODULES = {
 	core:       { file: 'src/core.js',                  deps: [ 'config' ] },
 	screenshot: { file: 'src/internal/screenshot.js',   deps: [ 'core' ] },
 	utilities:  { file: 'src/internal/utilities.js',    deps: [ 'core' ] },
-	math:       { file: 'src/internal/math.js',         deps: [ 'core', 'utilities' ] },
-	assets:     { file: 'src/internal/assets.js',       deps: [ 'core', 'utilities' ] },
+	// These small helpers use native Math only, keeping standalone movement and
+	// geometry builds independent from the optional general-utility module.
+	math:       { file: 'src/internal/math.js',         deps: [ 'core' ] },
+	// Asset radius calculation uses native Math only; avoid bringing utilities
+	// into asset, shape, font, and explosion builds unless another module needs it.
+	assets:     { file: 'src/internal/assets.js',       deps: [ 'core' ] },
 	shapes:     { file: 'src/internal/shapes.js',       deps: [ 'assets' ] },
 	// Renderer consumes ready-made asset objects but never creates them. Keeping
 	// assets separate saves bytes for games that draw only lines, curves, circles,
@@ -44,8 +48,10 @@ const MODULES = {
 	font:       { file: 'src/internal/font.js',         deps: [ 'core', 'assets' ] },
 	fontData:   { file: 'src/internal/font-data.js',    deps: [ 'font' ] },
 	input:      { file: 'src/internal/input.js',        deps: [ 'core' ] },
-	collision:  { file: 'src/internal/collision.js',    deps: [ 'core', 'math' ] },
-	particles:  { file: 'src/internal/particles.js',    deps: [ 'core', 'math', 'renderer' ] },
+	// Collision uses bm.Util.clamp() directly; it does not need the larger math
+	// module, so keep that helper dependency precise for tailored jam bundles.
+	collision:  { file: 'src/internal/collision.js',    deps: [ 'core', 'utilities' ] },
+	particles:  { file: 'src/internal/particles.js',    deps: [ 'core', 'renderer' ] },
 	// Explosion fragments call bm.asset() directly, so retain the asset module
 	// even when their parent particle module is used without shape assets.
 	particlesExplode: { file: 'src/internal/particles-explode.js', deps: [ 'particles', 'assets' ] },
