@@ -7,5 +7,5 @@ bm.init( { canvas: document.querySelector( '#game' ) } ); bm.Highscores.setStora
 bm.Highscores.setDefaults( 'arcade', [ { name: 'ACE', score: 9000 }, { name: 'BEE', score: 6500 }, { name: 'CAT', score: 4000 } ] );
 bm.Core.canvas.onclick = () => bm.Highscores.addPrompted( 'arcade', Math.floor( Math.random() * 9000 ) + 1000 );
 window.addEventListener( 'keydown', event => { if ( event.code === 'KeyR' ) bm.Highscores.clear( 'arcade' ); } );
-bm.frame( () => {}, () => { bm.Draw.clear(); bm.Highscores.draw( 'arcade', 220, 70, { title: 'LOCAL HIGH SCORES', lineHeight: 25, colour: '#77e8ff', size: 18 } ); if ( !bm.Highscores.load( 'arcade' ).length ) bm.Draw.text( 'CLICK TO ADD A SCORE', 320, 300, { align: 'center', colour: '#b8ff97' } ); } );
+bm.frame( () => {}, () => { bm.Draw.clear(); bm.Highscores.draw( 'arcade', 320, 70, { center: true, title: 'LOCAL HIGH SCORES', lineHeight: 25, colour: '#77e8ff', size: 18 } ); if ( !bm.Highscores.load( 'arcade' ).length ) bm.Draw.text( 'CLICK TO ADD A SCORE', 320, 300, { align: 'center', colour: '#b8ff97' } ); } );
 </script></body></html>

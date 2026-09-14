@@ -18,7 +18,7 @@ bm.Core.canvas.onclick = () => {
 window.addEventListener( 'keydown', event => { if ( event.code === 'KeyR' ) bm.Highscores.clear( 'time-trial' ); } );
 bm.frame( () => {}, () => {
 	bm.Draw.clear();
-	bm.Highscores.draw( 'time-trial', 220, 70, { ...bestTimes, title: 'BEST TIMES', lineHeight: 25, colour: '#77e8ff', size: 18 } );
+	bm.Highscores.draw( 'time-trial', 320, 70, { ...bestTimes, center: true, title: 'BEST TIMES', lineHeight: 25, colour: '#77e8ff', size: 18 } );
 	if ( !bm.Highscores.load( 'time-trial', bestTimes ).length ) bm.Draw.text( 'CLICK TO ADD A TIME', 320, 300, { align: 'center', colour: '#b8ff97' } );
 } );
 </script></body></html>
