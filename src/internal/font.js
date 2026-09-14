@@ -98,10 +98,13 @@
 		}
 
 		// Character metrics never change after loading, so calculating them here
-		// keeps the text renderer to a tiny lookup and addition per glyph.
-		for ( const glyph of Object.values( glyphs ) ) measureGlyph( glyph );
+		// keeps the text renderer to a tiny lookup and addition per glyph. Reuse
+		// this list for the font height instead of enumerating the map twice.
+		const fontGlyphs = Object.values( glyphs );
 
-		const height = Math.max( 1, ...Object.values( glyphs ).map( glyph => glyph.height || 0 ) );
+		for ( const glyph of fontGlyphs ) measureGlyph( glyph );
+
+		const height = Math.max( 1, ...fontGlyphs.map( glyph => glyph.height || 0 ) );
 
 		return {
 			glyphs,
