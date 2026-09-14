@@ -44,12 +44,14 @@
 	/**
 	 * Measure generic text using the backend selected by TEXT_RENDERER.
 	 *
-	 * @param {string} text Text to measure
+	 * @param {string|number} text Text or numeric value to measure
 	 * @param {Object} [options={}] Text options
 	 * @param {string|Object} [options.font] Backend-specific font override
 	 * @returns {number} Width of the widest line in screen pixels
 	 */
 	bm.Draw.textWidth = function( text, options = {} ) {
+
+		text = String( text );
 
 		if ( usesCanvasText() ) {
 			return bm.Draw.canvasTextWidth( canvasFont( options ), text );
@@ -67,7 +69,7 @@
 	 * convention as the vector default, while canvasText() itself stays a direct
 	 * baseline-oriented counterpart to vectorText().
 	 *
-	 * @param {string} text Text to draw
+	 * @param {string|number} text Text or numeric value to draw
 	 * @param {number} x Horizontal position
 	 * @param {number} y Vertical centre position
 	 * @param {Object} [options={}] Text options
@@ -75,6 +77,10 @@
 	 * @returns {number} Width of the widest rendered line
 	 */
 	bm.Draw.text = function( text, x, y, options = {} ) {
+
+		// Canvas accepts numbers implicitly, while vector text needs string methods.
+		// Normalising here keeps the public generic API consistent for score displays.
+		text = String( text );
 
 		if ( usesCanvasText() ) {
 			return bm.Draw.canvasText(
