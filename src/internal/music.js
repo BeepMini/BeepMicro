@@ -14,6 +14,8 @@
 	let loopTimer = 0;
 	let output;
 	let phraseStart = 0;
+	let song;
+	let pendingSong;
 
 
 	/**
@@ -43,20 +45,29 @@
 			output = null;
 		}
 		phraseStart = 0;
+		song = undefined;
+		pendingSong = undefined;
 
 		if ( !tracks ) return;
 
 		audioContext ||= new AudioContext();
 		audioContext.resume();
 
-		const step = options.step ?? .25;
-		const loop = options.loop || 0;
-		const volume = options.volume ?? .15;
+		song = { tracks, options };
 		phraseStart = audioContext.currentTime + .05;
 
 
 		/** Schedule one phrase against Web Audio's stable clock. */
 		function playPhrase() {
+			// A queued edit becomes the next complete phrase, never an abrupt cut.
+			if ( pendingSong ) {
+				song = pendingSong;
+				pendingSong = undefined;
+			}
+
+			const step = song.options.step ?? .25;
+			const loop = song.options.loop || 0;
+			const volume = song.options.volume ?? .15;
 
 			const start = phraseStart;
 
@@ -66,7 +77,7 @@
 			output.gain.value = volume;
 			output.connect( audioContext.destination );
 
-			for ( const track of tracks ) {
+			for ( const track of song.tracks ) {
 				const [ base, length, type, events ] = track;
 
 				for ( let index = 0; index < events.length; index += 2 ) {
@@ -92,6 +103,24 @@
 
 
 		playPhrase();
+
+	};
+
+
+	/**
+	 * Queue replacement music for the following loop boundary.
+	 *
+	 * Existing notes complete normally, then the next phrase is scheduled using
+	 * the supplied tracks. This is useful for live music editors and does not
+	 * require a new browser audio gesture.
+	 *
+	 * @param {Array<[number, number, OscillatorType, number[]]>} tracks Replacement song tracks
+	 * @param {Object} [options={}] Replacement song-wide playback settings
+	 * @returns {void}
+	 */
+	bm.Music.update = function( tracks, options = {} ) {
+
+		if ( song && tracks ) pendingSong = { tracks, options };
 
 	};
 } )( bm );

@@ -20,7 +20,7 @@
 	 * @param {number} [volume=1] Initial gain from 0 to 1
 	 * @returns {void}
 	 */
-	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 1 ) {
+	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 0.5 ) {
 
 		audioContext ||= new AudioContext();
 
@@ -33,10 +33,9 @@
 		// Direct assignment is sufficient before the oscillator starts and is
 		// smaller than scheduling an identical immediate gain event.
 		gain.gain.value = volume;
-		// Hold the audible body of a short effect, then fade only its final quarter
-		// so it remains clear without ending in an abrupt speaker click.
-		gain.gain.setValueAtTime( volume, audioContext.currentTime + duration * .75 );
-		gain.gain.linearRampToValueAtTime( 0.001, audioContext.currentTime + duration );
+		// The optional final-quarter fade is currently disabled for louder effects.
+		// gain.gain.setValueAtTime( volume, audioContext.currentTime + duration * .75 );
+		// gain.gain.linearRampToValueAtTime( 0.001, audioContext.currentTime + duration );
 
 		oscillator.connect( gain ).connect( audioContext.destination );
 		oscillator.start();
