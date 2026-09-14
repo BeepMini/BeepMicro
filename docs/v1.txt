@@ -1,5 +1,8 @@
 # BeepMicro v1
 
+This is an early historical design note. For the current implementation and
+module policy, use `spec.txt` and `README.md`.
+
 ## Goal
 
 BeepMicro v1 will provide the smallest useful set of systems needed to build a polished vector-based arcade shooter.
@@ -280,7 +283,8 @@ music(data);
 stopMusic();
 ```
 
-BeepMicro does not need a music editor.
+BeepMicro's runtime does not need a music editor. A separate tool can export
+compact music arrays without being bundled into a game.
 
 Music can be:
 

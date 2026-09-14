@@ -42,9 +42,11 @@ For an extra size-focused jam build, add `--jam`:
 npm run build -- --game game.js --out build/game.min.js --jam
 ```
 
-This additionally shortens property names beginning with `_`, such as
-`player._cooldown`. Use that naming convention only for private game state;
-quoted properties and public BeepMicro APIs keep their original names.
+This runs three Terser compression passes and renames every non-browser
+property that is accessed statically. Use it only when the generated file is
+the complete application. Dynamic property access, externally supplied JSON,
+and old localStorage data can rely on names that the build changes. Browser
+APIs and quoted property names are deliberately preserved.
 
 The complete build writes `dist/beepmicro.js` and `dist/beepmicro.min.js`.
 Source JSDoc and explanatory comments are removed from the compact output.
@@ -75,11 +77,45 @@ and download the current canvas as a timestamped PNG. Change
 shortcut. The complete bundle includes screenshots; tailored jam builds omit
 them unless `bm.screenshot()` is used.
 
+## Touch behaviour
+
+`bm.init()` applies `touch-action: manipulation` to its game canvas and uses a
+small iOS fallback to prevent a rapid double tap from zooming the page. Touch
+events still reach the canvas, so games may safely use taps and double taps as
+their own controls.
+
 ## Gamepad support
 
-Standard gamepads work automatically with the common action names used by the
-examples: D-pad or left stick for `left`, `right`, `up`, and `down`; A for
-`fire`, `action`, `launch`, and `select`; and Start for `restart`. Custom actions can use
+Input is action-based: keyboard and gamepad controls feed the same action, so
+`bm.Input.held( 'up' )` is true for <kbd>↑</kbd>, <kbd>W</kbd>, D-pad up, or the
+left stick pushed upward. The common actions need no setup:
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| `left`, `right`, `up`, `down` | Arrow keys or WASD | D-pad or left stick |
+| `buttonA`, `buttonB` | X / C | A / B |
+| `fire`, `action`, `launch`, `jump`, `shoot`, `play`, `next` | Space | A |
+| `select`, `confirm` | Enter or Space | A |
+| `restart`, `pause` | R / Escape | Start |
+| `back`, `cancel` | Escape | B |
+
+The `buttonA` and `buttonB` names intentionally leave short action names free
+for literal keyboard letters. For example, bind `a` to the physical A key:
+
+```js
+bm.Input.bind( 'a', 'KeyA' );
+```
+
+For example, this works with all four movement methods without a binding call:
+
+```js
+if ( bm.Input.held( 'left' ) ) player.x -= speed * deltaTime;
+if ( bm.Input.pressed( 'jump' ) ) jump();
+if ( bm.Input.pressed( 'buttonA' ) ) useSpecialAction();
+```
+
+`bm.Input.bind( action, keys )` replaces only an action's keyboard defaults;
+its gamepad mapping remains active. Custom gamepad actions can use
 `bm.Input.bindGamepad()`.
 
 ## Vector line width
@@ -310,7 +346,7 @@ bm.setAlpha( 1 );      // Restore normal opacity immediately.
 
 ## Glow
 
-Glow is always enabled: each vector stroke uses an additive Canvas shadow,
+Glow is always enabled: each vector stroke uses a normal Canvas shadow,
 then draws its sharp outline on top. This avoids full-canvas blur passes and
 keeps solid fills clear. Configure it once:
 
@@ -318,12 +354,7 @@ keeps solid fills clear. Configure it once:
 bm.CONFIG[ CONFIG_LINE_WIDTH ] = 1.5;
 bm.CONFIG[ CONFIG_GLOW_BLUR ] = 16;
 bm.CONFIG[ CONFIG_GLOW_ALPHA ] = 1;
-bm.CONFIG[ CONFIG_GLOW_BLEND ] = 'lighter';
 ```
-
-`lighter` is the bright additive default. A game may instead use any Canvas
-blend mode, such as `'screen'` for gentler bloom or `'hard-light'` for stronger
-contrast.
 
 Change it temporarily for gameplay feedback. Strength `1` is the configured
 default; larger values make the bloom brighter and wider. `pulseGlow()` uses
@@ -341,6 +372,19 @@ or disable it for one quiet primitive without changing the global setting:
 bm.Draw.circle( 80, 80, 24, { colour: '#ffffff', glow: '#ff68ad' } );
 bm.Draw.line( 20, 20, 620, 20, { colour: '#314465', glow: false } );
 ```
+
+## Vignette
+
+The optional `vignette` module creates one cached gradient corner and mirrors
+it into the completed frame's four corners. It starts at `0.65` darkness; set
+it from `0` (off) to `1` (black) for a game-specific look:
+
+```js
+bm.vignette( .55 );
+```
+
+Use `bm.vignette()` to turn it off again. A tailored game bundle includes this
+module automatically when it finds `bm.vignette(...)`.
 
 ## Music
 
@@ -383,9 +427,43 @@ offline game.
 
 Use `bm.Highscores.addPrompted( 'scores', score )` to request a player name
 with the browser's built-in prompt before saving. Names are uppercased, limited
-to five characters, and allow `A-Z`, `0-9`, and `! ? . @ # _ -`; cancelled or
-empty entries are handled differently: Cancel does not save a score, while an
-empty entered name uses `GUEST`.
+to ten alphanumeric characters, and use only `A-Z` and `0-9`; cancelled or empty
+entries are handled differently: Cancel does not save a score, while an empty
+entered name uses `GUEST`. The most recently submitted name is remembered in
+localStorage and pre-filled next time; pass a non-empty `defaultName` argument
+to `addPrompted()` when a game needs to override it. Ordinary scores display
+with comma thousands separators, while `{ time: true }` tables keep their clock
+format.
+
+Give new players a score to beat with one target or a complete seeded table.
+Seeds are used only until that table receives its first local score, and return
+when the table is cleared:
+
+```js
+bm.Highscores.setTarget( 'scores', 10000 );
+bm.Highscores.setDefaults( 'scores', [
+	{ name: 'ACE', score: 10000 },
+	{ name: 'BEE', score: 7500 },
+	{ name: 'CAT', score: 5000 },
+] );
+```
+
+For races, survival times, or any game where lower is better, pass the same
+table options to `add()`, `addPrompted()`, `load()`, and `draw()`. Times are
+given in seconds and display as `M:SS.CC`:
+
+```js
+const bestTimes = { time: true, order: 'asc' };
+
+bm.Highscores.addPrompted( 'time-trial', elapsedSeconds, 10, 'GUEST', bestTimes );
+bm.Highscores.draw( 'time-trial', 180, 70, { ...bestTimes, title: 'BEST TIMES' } );
+```
+
+Tables measure their content and render rank, name, and score as separate
+left-aligned columns, even with proportional fonts. Pass `columnGap` to
+`draw()` to change the default 10-pixel space between columns. Empty tables
+display `NO SCORES YET`; set `emptyMessage` to another string or `false` when a
+game supplies its own empty-state message.
 
 ## Scenes
 

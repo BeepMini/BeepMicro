@@ -22,6 +22,7 @@ const bm = window.bm = window.bm || {};
 	let running = false;
 	let previousTime = 0;
 	let accumulatedTime = 0;
+	let previousTapTime = 0;
 
 
 	/**
@@ -43,6 +44,10 @@ const bm = window.bm = window.bm || {};
 		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG[ CONFIG_RESOLUTION ] ) || 1 );
 
 		canvas = suppliedCanvas || document.createElement( 'canvas' );
+		// Modern browsers use this to preserve ordinary single taps while disabling
+		// the delayed double-tap zoom gesture on the game surface.
+		canvas.style.touchAction = 'manipulation';
+		canvas.addEventListener( 'touchend', preventDoubleTapZoom, { passive: false } );
 
 		// The game always works in logical dimensions. Resolution increases only the
 		// physical pixel buffer, giving sharper screenshots without changing game
@@ -204,6 +209,28 @@ const bm = window.bm = window.bm || {};
 		bm.Draw?.present?.();
 
 		requestAnimationFrame( tick );
+
+	}
+
+
+	/**
+	 * Cancel a rapid second tap as a fallback for iOS browsers that ignore the
+	 * canvas touch-action declaration for double-tap page zooming.
+	 *
+	 * The game still receives both touch events; only the browser's default zoom
+	 * action is cancelled on the second one.
+	 *
+	 * @param {TouchEvent} event Completed touch event on the game canvas
+	 * @returns {void}
+	 * @private
+	 */
+	function preventDoubleTapZoom( event ) {
+
+		const now = Date.now();
+
+		if ( now - previousTapTime < 300 ) event.preventDefault();
+
+		previousTapTime = now;
 
 	}
 

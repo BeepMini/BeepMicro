@@ -8,9 +8,11 @@ Unlike traditional engines, BeepMicro is built around a single idea:
 
 > Everything is data.
 
-Sprites, fonts, effects, animations and even music are lightweight data interpreted by a handful of tiny systems.
+Sprites, fonts, effects, animations and even music are lightweight data
+interpreted by a handful of tiny systems.
 
-The goal is not to compete with larger engines. Instead, it aims to produce distinctive vector-based games with minimal code.
+The goal is not to compete with larger engines. Instead, it aims to produce
+distinctive vector-based games with minimal code.
 
 ---
 
@@ -106,6 +108,7 @@ The engine supports:
 * transparency
 * additive blending
 * optional glow/bloom
+* optional final-frame vignette
 
 Sprites are intentionally stylised rather than realistic.
 
@@ -165,11 +168,17 @@ The editor should generate BeepMicro's native asset format rather than SVG.
 
 # Fonts
 
-Fonts use the same vector format as every other asset.
+Vector fonts use the same vector format as every other asset. The optional
+`vectorText` module includes the compact built-in capitals font and provides
+`Draw.vectorText()`. It depends on the font-data module, so games that do not
+need vector text do not ship that data. Glyph widths are calculated when a font
+loads and may be overridden per glyph if required.
 
-The renderer includes a compact built-in capitals font and uses it for all
-`Draw.text()` calls. There is no Canvas text fallback. Glyph widths are
-calculated when a font loads and may be overridden per glyph if required.
+The separate optional `canvasText` module provides `Draw.canvasText()` using a
+browser Canvas 2D font. Its calling convention mirrors `Draw.vectorText()`,
+but it accepts a CSS font shorthand such as `16px monospace` as its first
+argument. It has no vector-font or font-data dependency, making it appropriate
+for size-limited games that are happy to use a system font.
 
 Benefits include:
 
@@ -181,7 +190,12 @@ Benefits include:
 * colour changes
 * particle effects
 
-No separate text renderer is required beyond positioning glyphs.
+The small `text` facade provides `Draw.text()` and `Draw.textWidth()` to all UI
+modules. Its `CONFIG[ CONFIG_TEXT_RENDERER ]` setting selects either backend: `vector`
+by default or `canvas` for a system font. The game builder reads a static
+`TEXT_RENDERER = 'canvas'` setting and includes only the required backend.
+Both text renderers draw into the regular line layer, so they share the normal
+colour, alpha, blend, and glow options.
 
 ---
 
@@ -192,6 +206,23 @@ The renderer provides only a small number of primitives:
 * draw asset
 * draw line
 * draw circle
+
+The optional `lineStyles` module adds only three outline presets: `solid`,
+`dashed`, and `dotted`. It must not expose user-configurable dash arrays,
+lengths, gaps, or offsets. Preset spacing remains in screen pixels when an
+asset is scaled, matching BeepMicro's fixed line-width rule. Styles affect
+outlines only; fills remain solid.
+
+The renderer should use simple logical-canvas culling before creating drawing
+paths. A configurable buffer keeps fast-moving shapes from visibly popping at
+the edge. Asset culling must use metadata calculated once at asset creation,
+rather than inspecting its points each frame.
+
+World-camera zoom affects ordinary drawing. A `screen: true` draw option uses
+the unzoomed logical canvas instead, for fixed interface elements. Menus and
+high-score tables should use screen space by default. This avoids a separate UI
+canvas while preserving normal draw order and keeping the feature compact.
+* draw circle
 * draw text
 
 The logical game space defaults to 640 × 360. The renderer outputs at 2× that
@@ -200,7 +231,9 @@ coordinates remain in logical units. Games must use `bm.getWidth()` and
 `bm.getHeight()` (or `bm.Core.width` and `bm.Core.height`) rather than the
 physical `canvas.width` and `canvas.height` attributes.
 
-Glow should initially use inexpensive repeated rendering rather than expensive blur filters.
+Glow uses a small number of blurred screen-blended layers behind the sharp
+vector layer. The configurable blur radii provide a consistent, soft vector
+look without requiring each game to implement its own post-process.
 
 ---
 
@@ -272,7 +305,8 @@ Examples include:
 * smoke
 * explosions
 
-Destroyed objects may emit copies of their own vector lines, creating dramatic effects with almost no additional artwork.
+Destroyed objects may emit copies of their own vector lines, creating dramatic
+effects with almost no additional artwork.
 
 ---
 
@@ -288,7 +322,8 @@ Music may be:
 
 Playback should use compact string or array formats.
 
-The engine deliberately avoids including a music editor.
+The runtime deliberately avoids including a music editor. A separate optional
+tool may export its compact track arrays without adding bytes to a game build.
 
 ---
 
@@ -375,7 +410,8 @@ BeepMicro is intentionally constrained.
 
 It is not designed to build every type of game.
 
-Instead, it aims to make one style of game exceptionally well while remaining tiny enough to fit comfortably inside a js13k entry.
+Instead, it aims to make one style of game exceptionally well while remaining
+tiny enough to fit comfortably inside a js13k entry.
 
 Every additional feature must answer one question:
 

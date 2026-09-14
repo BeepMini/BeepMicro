@@ -18,7 +18,6 @@ const CONFIG_ZOOM = 11;
 const CONFIG_UPDATE_RATE = 12;
 const CONFIG_MAX_UPDATES_PER_FRAME = 13;
 const CONFIG_SCREENSHOT_KEY = 14;
-const CONFIG_GLOW_BLEND = 15;
 
 
 /**
@@ -37,7 +36,7 @@ const CONFIG_GLOW_BLEND = 15;
 		'#050816', // Background used when Draw.clear() has no colour.
 		1, // Normal glow multiplier; zero disables only the glow bloom.
 		16, // Canvas shadow-blur radius used for vector glow.
-		1, // Opacity of the additive glow stroke before GLOW_STRENGTH is applied.
+		1, // Opacity of the glow stroke before GLOW_STRENGTH is applied.
 		'vector', // Text backend used by Draw.text(): 'vector' or 'canvas'.
 		'16px monospace', // Browser font used when TEXT_RENDERER is 'canvas'.
 		32, // Extra logical pixels outside the canvas allowed before culling.
@@ -45,7 +44,6 @@ const CONFIG_GLOW_BLEND = 15;
 		60, // Fixed number of game updates run each second.
 		5, // Maximum fixed updates processed after one slow display frame.
 		'Digit0', // Keyboard code used by the optional screenshot module.
-		'lighter', // Canvas blend mode used by all shadow-glow passes.
 	];
 
 } )( window.bm = window.bm || {} );
