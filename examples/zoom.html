@@ -24,9 +24,6 @@
 
 			bm.CONFIG[ CONFIG_ZOOM ] = Number( control.value );
 			bm.init( { canvas } );
-			bm.Input.bind( 'left', [ 'ArrowLeft', 'KeyA' ] );
-			bm.Input.bind( 'right', [ 'ArrowRight', 'KeyD' ] );
-			bm.Input.bind( 'up', [ 'ArrowUp', 'KeyW' ] );
 
 		/** Change the camera scale while simulation coordinates stay fixed. */
 		control.addEventListener( 'input', () => {

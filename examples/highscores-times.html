@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BeepMicro: Best Times</title><link rel="stylesheet" href="example.css"></head>
+<body><main><h1>Ascending time table</h1><canvas id="game" width="640" height="360"></canvas><p>Click the canvas to add a time in seconds. Lower times rank first. Press <kbd>R</kbd> to clear this table.</p></main>
+<script src="../dist/beepmicro.js"></script><script>
+/** Demonstrates centisecond time formatting and ascending high-score sorting. */
+bm.init( { canvas: document.querySelector( '#game' ) } );
+bm.Highscores.setStoragePrefix( 'beepmicro-time-demo' );
+const bestTimes = { time: true, order: 'asc' };
+
+bm.Highscores.setTarget( 'time-trial', 90, bestTimes );
+
+bm.Core.canvas.onclick = () => {
+	const seconds = Math.round( ( 45 + Math.random() * 135 ) * 100 ) / 100;
+
+	bm.Highscores.addPrompted( 'time-trial', seconds, 10, 'GUEST', bestTimes );
+};
+
+window.addEventListener( 'keydown', event => { if ( event.code === 'KeyR' ) bm.Highscores.clear( 'time-trial' ); } );
+bm.frame( () => {}, () => {
+	bm.Draw.clear();
+	bm.Highscores.draw( 'time-trial', 220, 70, { ...bestTimes, title: 'BEST TIMES', lineHeight: 25, colour: '#77e8ff', size: 18 } );
+	if ( !bm.Highscores.load( 'time-trial', bestTimes ).length ) bm.Draw.text( 'CLICK TO ADD A TIME', 320, 300, { align: 'center', colour: '#b8ff97' } );
+} );
+</script></body></html>

@@ -9,7 +9,7 @@
 	<main>
 		<h1>Menus</h1>
 		<canvas id="game" width="640" height="480"></canvas>
-		<p>Choose: <kbd>↑</kbd> <kbd>↓</kbd> · Select: <kbd>Enter</kbd> or <kbd>Space</kbd></p>
+		<p>Choose: <kbd>↑</kbd> <kbd>↓</kbd> or gamepad D-pad · Select: <kbd>Enter</kbd>, <kbd>Space</kbd>, or A</p>
 	</main>
 	<script src="../dist/beepmicro.js"></script>
 	<script>
@@ -18,9 +18,6 @@
 			const canvas = document.querySelector( '#game' );
 
 			bm.init( { canvas } );
-			bm.Input.bind( 'up', 'ArrowUp' );
-			bm.Input.bind( 'down', 'ArrowDown' );
-			bm.Input.bind( 'select', [ 'Enter', 'Space' ] );
 
 			let message = 'CHOOSE AN OPTION';
 

@@ -11,7 +11,7 @@
 	<main>
 		<h1>Built-in vector font</h1>
 		<canvas id="game" width="640" height="480"></canvas>
-		<p>Character coverage, spacing, sizes, and line weights for the default font.</p>
+		<p>Character coverage, spacing, sizes, line weights, and automatic uppercase conversion for the default font.</p>
 	</main>
 	<script src="../dist/beepmicro.js"></script>
 	<script>
@@ -20,6 +20,7 @@
 	 *
 	 * This deliberately uses only bm.Draw.text(), demonstrating that normal game
 	 * text automatically uses the vector font without needing custom font setup.
+	 * The first lowercase source string is deliberately rendered as capitals.
 	 */
 		( function() {
 
@@ -36,7 +37,7 @@
 
 				bm.Draw.clear();
 
-				bm.Draw.text( 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 320, 42, { align: 'center', size: 20, colour: '#77e8ff', width: 1 } );
+				bm.Draw.text( 'abcdefghijklmnopqrstuvwxyz', 320, 42, { align: 'center', size: 20, colour: '#77e8ff', width: 1 } );
 				bm.Draw.text( '0123456789', 320, 78, { align: 'center', size: 20, colour: '#ba9cff', width: 1 } );
 				bm.Draw.text( '. ! ? : ; , _ / \\', 320, 114, { align: 'center', size: 20, colour: '#ffcf70', width: 1 } );
 
