@@ -20,6 +20,10 @@
 	let glowPulse = null;
 	let drawAlpha = 1;
 	let alphaTransition = null;
+	let worldCullBounds;
+	let screenCullBounds;
+	// Normal compositing keeps blurred glow affordable on lower-powered hardware.
+	const GLOW_BLEND = 'source-over';
 
 
 	/**
@@ -305,6 +309,10 @@
 		const context = ensureLineLayer();
 
 		background = colour;
+		// The logical viewport is unchanged for every primitive in this render.
+		// Cache both coordinate spaces here so culling needs only comparisons.
+		cacheCullBounds();
+		cacheCullBounds( true );
 		context.save();
 		context.setTransform( 1, 0, 0, 1, 0, 0 );
 		context.clearRect( 0, 0, lineCanvas.width, lineCanvas.height );
@@ -367,7 +375,7 @@
 		// Omitted glow follows the line colour; a CSS colour overrides only the
 		// shadow, while false is useful for quiet HUD and background artwork.
 		if ( options.glow !== false && glowAmount > 0 ) {
-			context.globalCompositeOperation = bm.CONFIG[ CONFIG_GLOW_BLEND ];
+			context.globalCompositeOperation = GLOW_BLEND;
 			context.shadowColor = options.glow || colour;
 			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
 
@@ -389,7 +397,36 @@
 
 
 	/**
-	 * Return whether a logical rectangular area overlaps the visible canvas.
+	 * Cache a logical culling rectangle for the current render.
+	 *
+	 * Render code normally begins with Draw.clear(), making this a once-per-frame
+	 * calculation rather than repeated work for every submitted primitive.
+	 *
+	 * @param {boolean} [screen=false] Whether to cache fixed screen-space bounds
+	 * @returns {void}
+	 * @private
+	 */
+	function cacheCullBounds( screen = false ) {
+
+		const zoom = cameraZoom( screen );
+		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
+		const centreX = bm.Core.width / 2;
+		const centreY = bm.Core.height / 2;
+		const bounds = [
+			centreX - centreX / zoom - buffer,
+			centreY - centreY / zoom - buffer,
+			centreX + centreX / zoom + buffer,
+			centreY + centreY / zoom + buffer,
+		];
+
+		if ( screen ) screenCullBounds = bounds;
+		else worldCullBounds = bounds;
+
+	}
+
+
+	/**
+	 * Return whether a logical rectangular area overlaps the cached visible canvas.
 	 *
 	 * A small configurable margin avoids popping when fast objects approach an
 	 * edge, while making off-screen draw calls nearly free.
@@ -403,15 +440,16 @@
 	 */
 	function isVisible( left, top, right, bottom, screen = false ) {
 
-		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
-		const zoom = cameraZoom( screen );
-		const halfWidth = bm.Core.width / zoom / 2;
-		const halfHeight = bm.Core.height / zoom / 2;
-		const centreX = bm.Core.width / 2;
-		const centreY = bm.Core.height / 2;
+		let bounds = screen ? screenCullBounds : worldCullBounds;
 
-		return right >= centreX - halfWidth - buffer && bottom >= centreY - halfHeight - buffer
-			&& left <= centreX + halfWidth + buffer && top <= centreY + halfHeight + buffer;
+		// Keep direct one-off drawing usable even when the caller has not cleared.
+		if ( !bounds ) {
+			cacheCullBounds( screen );
+			bounds = screen ? screenCullBounds : worldCullBounds;
+		}
+
+		return right >= bounds[ 0 ] && bottom >= bounds[ 1 ]
+			&& left <= bounds[ 2 ] && top <= bounds[ 3 ];
 
 	}
 
