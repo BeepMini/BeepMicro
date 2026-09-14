@@ -18,7 +18,6 @@ const CONFIG_ZOOM = 11;
 const CONFIG_UPDATE_RATE = 12;
 const CONFIG_MAX_UPDATES_PER_FRAME = 13;
 const CONFIG_SCREENSHOT_KEY = 14;
-const CONFIG_GLOW_BLEND = 15;
 
 
 /**
@@ -37,7 +36,7 @@ const CONFIG_GLOW_BLEND = 15;
 		'#050816', // Background used when Draw.clear() has no colour.
 		1, // Normal glow multiplier; zero disables only the glow bloom.
 		16, // Canvas shadow-blur radius used for vector glow.
-		1, // Opacity of the additive glow stroke before GLOW_STRENGTH is applied.
+		1, // Opacity of the glow stroke before GLOW_STRENGTH is applied.
 		'vector', // Text backend used by Draw.text(): 'vector' or 'canvas'.
 		'16px monospace', // Browser font used when TEXT_RENDERER is 'canvas'.
 		32, // Extra logical pixels outside the canvas allowed before culling.
@@ -45,7 +44,6 @@ const CONFIG_GLOW_BLEND = 15;
 		60, // Fixed number of game updates run each second.
 		5, // Maximum fixed updates processed after one slow display frame.
 		'Digit0', // Keyboard code used by the optional screenshot module.
-		'lighter', // Canvas blend mode used by all shadow-glow passes.
 	];
 
 } )( window.bm = window.bm || {} );
@@ -75,6 +73,7 @@ const bm = window.bm = window.bm || {};
 	let running = false;
 	let previousTime = 0;
 	let accumulatedTime = 0;
+	let previousTapTime = 0;
 
 
 	/**
@@ -96,6 +95,10 @@ const bm = window.bm = window.bm || {};
 		const resolution = Math.max( 1, Number( options.resolution ?? bm.CONFIG[ CONFIG_RESOLUTION ] ) || 1 );
 
 		canvas = suppliedCanvas || document.createElement( 'canvas' );
+		// Modern browsers use this to preserve ordinary single taps while disabling
+		// the delayed double-tap zoom gesture on the game surface.
+		canvas.style.touchAction = 'manipulation';
+		canvas.addEventListener( 'touchend', preventDoubleTapZoom, { passive: false } );
 
 		// The game always works in logical dimensions. Resolution increases only the
 		// physical pixel buffer, giving sharper screenshots without changing game
@@ -257,6 +260,28 @@ const bm = window.bm = window.bm || {};
 		bm.Draw?.present?.();
 
 		requestAnimationFrame( tick );
+
+	}
+
+
+	/**
+	 * Cancel a rapid second tap as a fallback for iOS browsers that ignore the
+	 * canvas touch-action declaration for double-tap page zooming.
+	 *
+	 * The game still receives both touch events; only the browser's default zoom
+	 * action is cancelled on the second one.
+	 *
+	 * @param {TouchEvent} event Completed touch event on the game canvas
+	 * @returns {void}
+	 * @private
+	 */
+	function preventDoubleTapZoom( event ) {
+
+		const now = Date.now();
+
+		if ( now - previousTapTime < 300 ) event.preventDefault();
+
+		previousTapTime = now;
 
 	}
 
@@ -609,6 +634,10 @@ const bm = window.bm = window.bm || {};
 	let glowPulse = null;
 	let drawAlpha = 1;
 	let alphaTransition = null;
+	let worldCullBounds;
+	let screenCullBounds;
+	// Normal compositing keeps blurred glow affordable on lower-powered hardware.
+	const GLOW_BLEND = 'source-over';
 
 
 	/**
@@ -671,7 +700,7 @@ const bm = window.bm = window.bm || {};
 	 */
 	bm.setAlpha = function( alpha, duration = 0 ) {
 
-		const target = normaliseAlpha( alpha );
+		const target = bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
 
 		if ( duration <= 0 ) {
 			drawAlpha = target;
@@ -731,21 +760,6 @@ const bm = window.bm = window.bm || {};
 		return Math.max( 0, Number( strength ) || 0 );
 
 	}
-
-
-	/**
-	 * Return a safe opacity value without allowing invisible negative drawing.
-	 *
-	 * @param {number} alpha Requested opacity
-	 * @returns {number} Opacity constrained from 0 to 1
-	 * @private
-	 */
-	function normaliseAlpha( alpha ) {
-
-		return bm.Util.clamp( Number( alpha ) || 0, 0, 1 );
-
-	}
-
 
 	/**
 	 * Interpolate an animation amount without a sharp start or end.
@@ -840,6 +854,23 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
+	 * Return the active camera zoom for world or fixed-screen artwork.
+	 *
+	 * A single helper keeps drawing, culling, and stroke thickness in agreement
+	 * while allowing the minifier to share their otherwise repeated validation.
+	 *
+	 * @param {boolean} [screen=false] Whether the caller draws fixed UI space
+	 * @returns {number} Safe positive world-camera zoom
+	 * @private
+	 */
+	function cameraZoom( screen = false ) {
+
+		return screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+
+	}
+
+
+	/**
 	 * Create or resize the off-screen vector layer to match the game canvas.
 	 *
 	 * @returns {CanvasRenderingContext2D} Context used for vector commands
@@ -849,7 +880,7 @@ const bm = window.bm = window.bm || {};
 
 		const canvas = bm.Core.canvas;
 		const resolution = bm.Core.resolution || 1;
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const zoom = cameraZoom( screen );
 
 		if ( !lineCanvas ) {
 			lineCanvas = document.createElement( 'canvas' );
@@ -892,6 +923,10 @@ const bm = window.bm = window.bm || {};
 		const context = ensureLineLayer();
 
 		background = colour;
+		// The logical viewport is unchanged for every primitive in this render.
+		// Cache both coordinate spaces here so culling needs only comparisons.
+		cacheCullBounds();
+		cacheCullBounds( true );
 		context.save();
 		context.setTransform( 1, 0, 0, 1, 0, 0 );
 		context.clearRect( 0, 0, lineCanvas.width, lineCanvas.height );
@@ -917,7 +952,7 @@ const bm = window.bm = window.bm || {};
 	 */
 	function prepareLineContext( context, options ) {
 
-		const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
+		const zoom = cameraZoom( options.screen );
 
 		context.save();
 		context.strokeStyle = options.colour || '#ffffff';
@@ -954,7 +989,7 @@ const bm = window.bm = window.bm || {};
 		// Omitted glow follows the line colour; a CSS colour overrides only the
 		// shadow, while false is useful for quiet HUD and background artwork.
 		if ( options.glow !== false && glowAmount > 0 ) {
-			context.globalCompositeOperation = bm.CONFIG[ CONFIG_GLOW_BLEND ];
+			context.globalCompositeOperation = GLOW_BLEND;
 			context.shadowColor = options.glow || colour;
 			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
 
@@ -976,7 +1011,36 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
-	 * Return whether a logical rectangular area overlaps the visible canvas.
+	 * Cache a logical culling rectangle for the current render.
+	 *
+	 * Render code normally begins with Draw.clear(), making this a once-per-frame
+	 * calculation rather than repeated work for every submitted primitive.
+	 *
+	 * @param {boolean} [screen=false] Whether to cache fixed screen-space bounds
+	 * @returns {void}
+	 * @private
+	 */
+	function cacheCullBounds( screen = false ) {
+
+		const zoom = cameraZoom( screen );
+		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
+		const centreX = bm.Core.width / 2;
+		const centreY = bm.Core.height / 2;
+		const bounds = [
+			centreX - centreX / zoom - buffer,
+			centreY - centreY / zoom - buffer,
+			centreX + centreX / zoom + buffer,
+			centreY + centreY / zoom + buffer,
+		];
+
+		if ( screen ) screenCullBounds = bounds;
+		else worldCullBounds = bounds;
+
+	}
+
+
+	/**
+	 * Return whether a logical rectangular area overlaps the cached visible canvas.
 	 *
 	 * A small configurable margin avoids popping when fast objects approach an
 	 * edge, while making off-screen draw calls nearly free.
@@ -990,15 +1054,16 @@ const bm = window.bm = window.bm || {};
 	 */
 	function isVisible( left, top, right, bottom, screen = false ) {
 
-		const buffer = bm.CONFIG[ CONFIG_CULL_BUFFER ];
-		const zoom = screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
-		const halfWidth = bm.Core.width / zoom / 2;
-		const halfHeight = bm.Core.height / zoom / 2;
-		const centreX = bm.Core.width / 2;
-		const centreY = bm.Core.height / 2;
+		let bounds = screen ? screenCullBounds : worldCullBounds;
 
-		return right >= centreX - halfWidth - buffer && bottom >= centreY - halfHeight - buffer
-			&& left <= centreX + halfWidth + buffer && top <= centreY + halfHeight + buffer;
+		// Keep direct one-off drawing usable even when the caller has not cleared.
+		if ( !bounds ) {
+			cacheCullBounds( screen );
+			bounds = screen ? screenCullBounds : worldCullBounds;
+		}
+
+		return right >= bounds[ 0 ] && bottom >= bounds[ 1 ]
+			&& left <= bounds[ 2 ] && top <= bounds[ 3 ];
 
 	}
 
@@ -1308,6 +1373,95 @@ const bm = window.bm = window.bm || {};
 
 ( function( bm ) {
 
+	/**
+	 * Optional final-frame vignette.
+	 *
+	 * One corner gradient is made once, then mirrored into every corner. This
+	 * avoids both a full-frame gradient fill and cache rebuilding on resize.
+	 */
+	let strength = 0.35;
+	let mask;
+	const present = bm.Draw.present;
+
+
+	/**
+	 * Set the final-frame corner-darkening amount.
+	 *
+	 * The cached mask stays opaque; alpha is applied only while compositing, so
+	 * changing strength is immediate and does not recreate the Canvas bitmap.
+	 *
+	 * @param {number} [amount=0] Corner opacity from 0 (off) to 1 (black)
+	 * @returns {void}
+	 */
+	bm.vignette = function( amount = 0 ) {
+
+		strength = Math.max( 0, Math.min( 1, Number( amount ) || 0 ) );
+
+	};
+
+
+	/** Create the one reusable top-left corner mask from the first canvas size. */
+	function createMask( width, height ) {
+
+		if ( mask ) return;
+
+		const cornerWidth = width / 4;
+		const cornerHeight = height / 4;
+
+		mask = document.createElement( 'canvas' );
+		mask.width = cornerWidth;
+		mask.height = cornerHeight;
+
+		const context = mask.getContext( '2d' );
+		const size = cornerWidth * cornerWidth + cornerHeight * cornerHeight;
+		// The endpoint makes the transparent stop run exactly through both inner
+		// corners. This leaves a diagonal, corner-only fade with no crop seam.
+		const gradient = context.createLinearGradient(
+			0,
+			0,
+			cornerWidth * cornerHeight * cornerHeight / size,
+			cornerHeight * cornerWidth * cornerWidth / size
+		);
+
+		gradient.addColorStop( 0, '#000' );
+		gradient.addColorStop( 1, 'transparent' );
+		context.fillStyle = gradient;
+		context.fillRect( 0, 0, cornerWidth, cornerHeight );
+
+	}
+
+	/** Present the normal frame, then composite only its four vignette corners. */
+	bm.Draw.present = function() {
+
+		present();
+
+		if ( !strength ) return;
+
+		const context = bm.Core.ctx;
+		const width = bm.Core.canvas.width;
+		const height = bm.Core.canvas.height;
+		const cornerWidth = width / 4;
+		const cornerHeight = height / 4;
+
+		createMask( width, height );
+		context.save();
+		context.globalAlpha = strength;
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( -1, 0, 0, 1, width, 0 );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( 1, 0, 0, -1, 0, height );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( -1, 0, 0, -1, width, height );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.restore();
+
+	};
+
+} )( bm );
+
+
+( function( bm ) {
+
 	const DASH_LENGTH = 8;
 	const DASH_GAP = 5.5;
 	const DOT_LENGTH = .01;
@@ -1331,12 +1485,11 @@ const bm = window.bm = window.bm || {};
 
 		const size = Math.max( .0001, Math.abs( scale ) || 1 );
 		const widthScale = Math.max( .1, Number( width ) || 0 ) / bm.CONFIG[ CONFIG_LINE_WIDTH ];
-		let pattern = [];
+		const pattern = style === 'dashed'
+			? [ DASH_LENGTH, DASH_GAP ]
+			: [ DOT_LENGTH, DOT_GAP ];
 
-		if ( style === 'dashed' ) pattern = [ DASH_LENGTH * widthScale / size, DASH_GAP * widthScale / size ];
-		if ( style === 'dotted' ) pattern = [ DOT_LENGTH * widthScale / size, DOT_GAP * widthScale / size ];
-
-		context.setLineDash( pattern );
+		context.setLineDash( pattern.map( value => value * widthScale / size ) );
 
 	}
 
@@ -1360,9 +1513,10 @@ const bm = window.bm = window.bm || {};
 		bm.Draw[ method ] = function( ...args ) {
 
 			const options = args[ optionsIndex ] || {};
-			const style = options.style || 'solid';
+			const style = options.style;
 
-			if ( style === 'solid' ) return draw( ...args );
+			// Missing or unknown styles deliberately keep the ordinary solid stroke.
+			if ( style !== 'dashed' && style !== 'dotted' ) return draw( ...args );
 
 			const context = bm.Draw._getLineContext( options );
 			const zoom = options.screen ? 1 : Math.max( .01, Number( bm.CONFIG[ CONFIG_ZOOM ] ) || 1 );
@@ -1492,10 +1646,13 @@ const bm = window.bm = window.bm || {};
 		}
 
 		// Character metrics never change after loading, so calculating them here
-		// keeps the text renderer to a tiny lookup and addition per glyph.
-		for ( const glyph of Object.values( glyphs ) ) measureGlyph( glyph );
+		// keeps the text renderer to a tiny lookup and addition per glyph. Reuse
+		// this list for the font height instead of enumerating the map twice.
+		const fontGlyphs = Object.values( glyphs );
 
-		const height = Math.max( 1, ...Object.values( glyphs ).map( glyph => glyph.height || 0 ) );
+		for ( const glyph of fontGlyphs ) measureGlyph( glyph );
+
+		const height = Math.max( 1, ...fontGlyphs.map( glyph => glyph.height || 0 ) );
 
 		return {
 			glyphs,
@@ -2890,16 +3047,15 @@ const bm = window.bm = window.bm || {};
 	bm.Draw.vectorTextWidth = function( font, text, options = {} ) {
 
 		const scale = options.scale ?? ( options.size || 16 ) / font.height;
-		const strokeWidth = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
+		const tracking = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
 		// Glyph advances already include the font's normal gap. Add the full
 		// physical outline width so heavy strokes always remain clearly separate.
-		const tracking = strokeWidth;
 		// Capitals-only fonts normalise once before measuring so their layout
 		// always matches the rendered glyphs.
 		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
 
 		// The stroke extends half its width beyond each horizontal edge.
-		return Math.max( ...lines.map( line => line ? vectorLineWidth( font, line, scale, tracking ) + strokeWidth : 0 ) );
+		return Math.max( ...lines.map( line => line ? vectorLineWidth( font, line, scale, tracking ) + tracking : 0 ) );
 
 	};
 
@@ -2921,9 +3077,8 @@ const bm = window.bm = window.bm || {};
 		// deliberately normalises its capitals-only character set.
 		const lines = ( font.uppercase ? text.toUpperCase() : text ).split( '\n' );
 		const align = options.align || 'left';
-		const strokeWidth = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
+		const tracking = options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ];
 		// Keep the rendered layout identical to vectorTextWidth().
-		const tracking = strokeWidth;
 		let widest = 0;
 
 		for ( let lineIndex = 0; lineIndex < lines.length; lineIndex++ ) {
@@ -2945,7 +3100,7 @@ const bm = window.bm = window.bm || {};
 				cursorX += ( glyph?.advance ?? font.advance ) * scale + ( characterIndex < line.length - 1 ? tracking : 0 );
 			}
 
-			widest = Math.max( widest, line ? advanceWidth + strokeWidth : 0 );
+			widest = Math.max( widest, line ? advanceWidth + tracking : 0 );
 		}
 
 		return widest;
@@ -3257,14 +3412,57 @@ const bm = window.bm = window.bm || {};
 ( function( bm ) {
 
 	/**
-	 * Action-based keyboard input for real-time games.
+	 * Action-based keyboard and standard-gamepad input for real-time games.
+	 *
+	 * Keyboard and controller sources are combined behind named actions, so one
+	 * `held()` or `pressed()` check works for either device. Common actions need
+	 * no setup:
+	 *
+	 * - Movement: `left`, `right`, `up`, and `down` use arrow keys or WASD plus
+	 *   the D-pad or left stick.
+	 * - Face buttons: `buttonA` and `buttonB` use X/C plus gamepad A/B.
+	 * - Primary actions: `fire`, `action`, `launch`, `jump`, `shoot`, `play`, and
+	 *   `next` use Space plus gamepad A.
+	 * - Confirmation: `select` and `confirm` use Enter or Space plus gamepad A.
+	 * - Navigation: `restart` uses R/Start; `pause` uses Escape/Start; and `back`
+	 *   or `cancel` use Escape/gamepad B.
+	 *
+	 * `bind()` replaces an action's keyboard defaults only. Its standard gamepad
+	 * mapping remains active, while `bindGamepad()` defines custom gamepad actions.
+	 *
+	 * @example
+	 * if ( bm.Input.held( 'left' ) ) player.x -= speed * deltaTime;
+	 * if ( bm.Input.pressed( 'jump' ) ) jump();
+	 * if ( bm.Input.pressed( 'buttonB' ) ) openMap();
 	 */
 	bm.Input = {};
 
 	// Physical key state is private; games use named actions through bm.Input.
 	const heldKeys = new Set();
 	const pressedKeys = new Set();
-	const bindings = {};
+	/** Common actions work immediately with familiar keyboard controls. */
+	const bindings = {
+		left: [ 'ArrowLeft', 'KeyA' ],
+		right: [ 'ArrowRight', 'KeyD' ],
+		up: [ 'ArrowUp', 'KeyW' ],
+		down: [ 'ArrowDown', 'KeyS' ],
+		// Pico-8-style face buttons keep short letter action names free for games.
+		buttonA: [ 'KeyX' ],
+		buttonB: [ 'KeyC' ],
+		fire: [ 'Space' ],
+		action: [ 'Space' ],
+		launch: [ 'Space' ],
+		jump: [ 'Space' ],
+		shoot: [ 'Space' ],
+		play: [ 'Space' ],
+		next: [ 'Space' ],
+		select: [ 'Enter', 'Space' ],
+		confirm: [ 'Enter', 'Space' ],
+		restart: [ 'KeyR' ],
+		pause: [ 'Escape' ],
+		back: [ 'Escape' ],
+		cancel: [ 'Escape' ],
+	};
 	const previousGamepadActions = new Set();
 	const GAMEPAD_DEAD_ZONE = 0.45;
 
@@ -3279,18 +3477,31 @@ const bm = window.bm = window.bm || {};
 		right: { buttons: [ 15 ], axis: { index: 0, direction: 1 } },
 		up: { buttons: [ 12 ], axis: { index: 1, direction: -1 } },
 		down: { buttons: [ 13 ], axis: { index: 1, direction: 1 } },
+		buttonA: { buttons: [ 0 ] },
+		buttonB: { buttons: [ 1 ] },
 		fire: { buttons: [ 0 ] },
 		action: { buttons: [ 0 ] },
 		launch: { buttons: [ 0 ] },
+		jump: { buttons: [ 0 ] },
+		shoot: { buttons: [ 0 ] },
+		play: { buttons: [ 0 ] },
+		next: { buttons: [ 0 ] },
 		select: { buttons: [ 0, 9 ] },
+		confirm: { buttons: [ 0 ] },
 		restart: { buttons: [ 9 ] },
+		pause: { buttons: [ 9 ] },
+		back: { buttons: [ 1 ] },
+		cancel: { buttons: [ 1 ] },
 	};
 
 
 	/**
 	 * Associate one or more physical keyboard codes with a game action.
 	 *
-	 * @param {string} action Game-defined action name
+	 * This replaces the action's default keyboard keys but leaves its standard
+	 * gamepad mapping intact. Use bindGamepad() to customise that mapping too.
+	 *
+	 * @param {string} action Game-defined action name; may replace a standard action
 	 * @param {string|string[]} keys KeyboardEvent.code values
 	 * @returns {void}
 	 */
@@ -3323,7 +3534,7 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Check whether an action is currently held down.
 	 *
-	 * @param {string} action Action name
+	 * @param {string} action Action name, such as left, jump, buttonA, or a custom binding
 	 * @returns {boolean} True while any bound key is held
 	 */
 	bm.Input.held = function( action ) {
@@ -3338,7 +3549,7 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Check whether an action was pressed during the current game frame.
 	 *
-	 * @param {string} action Action name
+	 * @param {string} action Action name, such as select, buttonA, or a custom binding
 	 * @returns {boolean} True only during the first frame of a key press
 	 */
 	bm.Input.pressed = function( action ) {
@@ -3478,8 +3689,9 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Create a keyboard- and gamepad-friendly vertical menu.
 	 *
-	 * The calling game binds the named `up`, `down`, and `select` input actions.
-	 * Standard gamepads already provide up/down and select support through Input.
+	 * The default `up`, `down`, and `select` actions work immediately with arrow
+	 * keys/WASD and D-pad/left stick/A; games may replace any action binding when
+	 * needed.
 	 *
 	 * @param {(string|Object)[]} items Menu labels or item objects
 	 * @param {string} [items[].label] Label shown for an item object
@@ -3716,6 +3928,7 @@ const bm = window.bm = window.bm || {};
 	const DEFAULT_LIMIT = 10;
 	const DEFAULT_NAME = 'GUEST';
 	let storagePrefix = 'beepmicro-highscores';
+	const defaultTables = {};
 
 
 	/**
@@ -3735,19 +3948,61 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
+	 * Set the entries shown before a local table has been saved.
+	 *
+	 * Default entries are useful as targets for a new player. They are copied into
+	 * local storage with the first submitted score, and reappear after clear().
+	 *
+	 * @param {string} [listName='default'] Table name
+	 * @param {Object[]} [scores=[]] Seed entries containing name and score
+	 * @param {number} [limit=10] Maximum number of default entries to retain
+	 * @param {Object} [options={}] Table options accepted by load()
+	 * @returns {void}
+	 */
+	bm.Highscores.setDefaults = function( listName = DEFAULT_LIST, scores = [], limit = DEFAULT_LIMIT, options = {} ) {
+
+		defaultTables[ storageKey( listName ) ] = normaliseScores( scores, limit, options );
+
+	};
+
+
+	/**
+	 * Set one named target entry for a new high-score table.
+	 *
+	 * This is a compact shortcut for setDefaults() when players only need one
+	 * score or time to beat. The target follows the supplied table sort options.
+	 *
+	 * @param {string} [listName='default'] Table name
+	 * @param {number} [score=0] Target score or elapsed seconds
+	 * @param {Object} [options={}] Table options accepted by load()
+	 * @returns {void}
+	 */
+	bm.Highscores.setTarget = function( listName = DEFAULT_LIST, score = 0, options = {} ) {
+
+		bm.Highscores.setDefaults( listName, [ { name: 'TARGET', score } ], DEFAULT_LIMIT, options );
+
+	};
+
+
+	/**
 	 * Load one local high-score table.
 	 *
 	 * @param {string} [listName='default'] Table name
-	 * @returns {{name:string, score:number}[]} Scores sorted from highest to lowest
+	 * @param {Object} [options={}] Table options
+	 * @param {'asc'|'desc'} [options.order='desc'] Score order; use asc for best times
+	 * @param {boolean} [options.time=false] Preserve score decimals as elapsed seconds
+	 * @returns {{name:string, score:number}[]} Sorted score entries
 	 */
-	bm.Highscores.load = function( listName = DEFAULT_LIST ) {
+	bm.Highscores.load = function( listName = DEFAULT_LIST, options = {} ) {
 
 		try {
 			const savedScores = localStorage.getItem( storageKey( listName ) );
 
-			if ( !savedScores ) return [];
+			// Normalising also returns fresh entries, so add() cannot mutate the
+			// reusable defaults before the first real score is saved.
+			if ( !savedScores ) return normaliseScores( defaultTables[ storageKey( listName ) ] || [], DEFAULT_LIMIT, options );
 
-			return normaliseScores( JSON.parse( savedScores ) );
+			return normaliseScores( JSON.parse( savedScores ), DEFAULT_LIMIT, options );
 		} catch ( error ) {
 
 			// Private browsing or damaged saved data should never stop a game running.
@@ -3764,11 +4019,12 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [listName='default'] Table name
 	 * @param {Object[]} scores Score entries to save
 	 * @param {number} [limit=10] Maximum number of scores to retain
+	 * @param {Object} [options={}] Table options accepted by load()
 	 * @returns {{name:string, score:number}[]} Saved, sorted score table
 	 */
-	bm.Highscores.save = function( listName = DEFAULT_LIST, scores = [], limit = DEFAULT_LIMIT ) {
+	bm.Highscores.save = function( listName = DEFAULT_LIST, scores = [], limit = DEFAULT_LIMIT, options = {} ) {
 
-		const savedScores = normaliseScores( scores, limit );
+		const savedScores = normaliseScores( scores, limit, options );
 
 		try {
 			localStorage.setItem( storageKey( listName ), JSON.stringify( savedScores ) );
@@ -3787,17 +4043,20 @@ const bm = window.bm = window.bm || {};
 	 *
 	 * @param {string} [listName='default'] Table name
 	 * @param {string} [name='GUEST'] Player name
-	 * @param {number} [score=0] Numeric score
+	 * @param {number} [score=0] Numeric score or elapsed seconds when options.time is true
 	 * @param {number} [limit=10] Maximum number of scores to retain
+	 * @param {Object} [options={}] Table options accepted by load()
 	 * @returns {{name:string, score:number}[]} Updated score table
 	 */
-	bm.Highscores.add = function( listName = DEFAULT_LIST, name = DEFAULT_NAME, score = 0, limit = DEFAULT_LIMIT ) {
+	bm.Highscores.add = function( listName = DEFAULT_LIST, name = DEFAULT_NAME, score = 0, limit = DEFAULT_LIMIT, options = {} ) {
 
-		const scores = bm.Highscores.load( listName );
+		const scores = bm.Highscores.load( listName, options );
+		const submittedName = cleanName( name ) || DEFAULT_NAME;
 
-		scores.push( { name, score } );
+		scores.push( { name: submittedName, score } );
+		saveLastName( submittedName );
 
-		return bm.Highscores.save( listName, scores, limit );
+		return bm.Highscores.save( listName, scores, limit, options );
 
 	};
 
@@ -3805,22 +4064,24 @@ const bm = window.bm = window.bm || {};
 	/**
 	 * Ask for a short player name using the browser's built-in prompt dialog.
 	 *
-	 * The result is uppercased for simple vector fonts and reduced to five safe
-	 * display characters: letters, numbers, and common arcade-style symbols.
+	 * The result is uppercased for simple vector fonts and reduced to ten safe
+	 * display characters: letters and numbers only.
+	 * The most recently submitted name for this game is offered by default, unless
+	 * the caller provides a non-empty defaultName override.
 	 * Cancelling returns null so the game can leave the score unsaved; entering
 	 * no valid characters uses the supplied fallback instead.
 	 *
-	 * @param {string} [defaultName='GUEST'] Name used when the prompt is cancelled
+	 * @param {string} [defaultName] Optional name that overrides the remembered name
 	 * @returns {string|null} Cleaned player name, or null when cancelled
 	 */
-	bm.Highscores.promptName = function( defaultName = DEFAULT_NAME ) {
+	bm.Highscores.promptName = function( defaultName = '' ) {
 
-		const fallback = cleanName( defaultName ) || DEFAULT_NAME;
+		const fallback = cleanName( defaultName ) || loadLastName() || DEFAULT_NAME;
 
 		if ( typeof window.prompt !== 'function' ) return fallback;
 
 		const answer = window.prompt(
-			'ENTER NAME: MAX 5 CHARACTERS\nA-Z, 0-9, AND ! ? . @ # _ -',
+			'ENTER NAME: MAX 10 CHARACTERS\nA-Z AND 0-9 ONLY',
 			fallback
 		);
 
@@ -3840,21 +4101,23 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [listName='default'] Table name
 	 * @param {number} [score=0] Numeric score
 	 * @param {number} [limit=10] Maximum number of scores to retain
-	 * @param {string} [defaultName='GUEST'] Name used when no name is entered
+	 * @param {string} [defaultName] Optional name that overrides the remembered name
+	 * @param {Object} [options={}] Table options accepted by load()
 	 * @returns {{name:string, score:number}[]|null} Updated table, or null when cancelled
 	 */
 	bm.Highscores.addPrompted = function(
 		listName = DEFAULT_LIST,
 		score = 0,
 		limit = DEFAULT_LIMIT,
-		defaultName = DEFAULT_NAME
+		defaultName = '',
+		options = {}
 	) {
 
 		const name = bm.Highscores.promptName( defaultName );
 
 		if ( name === null ) return null;
 
-		return bm.Highscores.add( listName, name, score, limit );
+		return bm.Highscores.add( listName, name, score, limit, options );
 
 	};
 
@@ -3888,24 +4151,44 @@ const bm = window.bm = window.bm || {};
 	 * @param {string} [options.title='HIGH SCORES'] Heading text
 	 * @param {number} [options.lineHeight=18] Distance between lines in pixels
 	 * @param {number} [options.limit=10] Maximum visible entries
+	 * @param {'asc'|'desc'} [options.order='desc'] Display order; use asc for best times
+	 * @param {boolean} [options.time=false] Format scores as elapsed seconds
+	 * @param {number} [options.columnGap=10] Gap between the left-aligned columns
+	 * @param {string|false} [options.emptyMessage='NO SCORES YET'] Text for an empty table; false hides it
 	 * @param {boolean} [options.screen=true] Draw in fixed UI space
 	 * @returns {void}
 	 */
 	bm.Highscores.draw = function( listName = DEFAULT_LIST, x = 0, y = 0, options = {} ) {
 
-		const title = options.title || 'HIGH SCORES';
 		const lineHeight = options.lineHeight || 18;
-		const scores = bm.Highscores.load( listName ).slice( 0, options.limit || DEFAULT_LIMIT );
-		const drawOptions = { screen: true, ...options };
+		const scores = bm.Highscores.load( listName, options ).slice( 0, options.limit || DEFAULT_LIMIT );
+		const drawOptions = { screen: true, ...options, align: 'left' };
+		const emptyMessage = options.emptyMessage ?? 'NO SCORES YET';
 
-		drawText( title, x, y, drawOptions );
+		if ( !scores.length ) {
+			// Keep the empty state on the same first-row baseline as a real entry.
+			if ( emptyMessage ) bm.Draw.text( emptyMessage, x, y + lineHeight, drawOptions );
+			return;
+		}
+
+		const gap = options.columnGap ?? 10;
+		const rankWidth = bm.Draw.textWidth( `${scores.length}.`, drawOptions );
+		const nameWidth = Math.max( 0, ...scores.map( entry => bm.Draw.textWidth( entry.name, drawOptions ) ) );
+		const nameX = x + rankWidth + gap;
+		const scoreX = nameX + nameWidth + gap;
 
 		for ( let index = 0; index < scores.length; index++ ) {
 
 			const entry = scores[ index ];
-			const line = `${index + 1}. ${entry.name}  ${entry.score}`;
+			const score = options.time ? formatTime( entry.score ) : formatNumber( entry.score );
+			const rowY = y + ( index + 1 ) * lineHeight;
 
-			drawText( line, x, y + ( index + 1 ) * lineHeight, drawOptions );
+			// Draw fields independently rather than padding strings. This works with
+			// proportional browser fonts and variable-width vector glyphs alike.
+			bm.Draw.text( `${index + 1}.`, x, rowY, drawOptions );
+			bm.Draw.text( entry.name, nameX, rowY, drawOptions );
+			// Scores are numeric internally, while both text backends receive text.
+			bm.Draw.text( String( score ), scoreX, rowY, drawOptions );
 
 		}
 
@@ -3927,14 +4210,66 @@ const bm = window.bm = window.bm || {};
 
 
 	/**
+	 * Create the game-wide key used to remember a player's most recent name.
+	 *
+	 * @returns {string} Local-storage key
+	 * @private
+	 */
+	function nameKey() {
+
+		return `${storagePrefix}:last-name`;
+
+	}
+
+
+	/**
+	 * Read a previously submitted name without allowing storage failures to affect play.
+	 *
+	 * @returns {string} Clean remembered name, or an empty string when unavailable
+	 * @private
+	 */
+	function loadLastName() {
+
+		try {
+			return cleanName( localStorage.getItem( nameKey() ) );
+		} catch ( error ) {
+
+			return '';
+
+		}
+
+	}
+
+
+	/**
+	 * Persist the name from a successful score submission for the next prompt.
+	 *
+	 * @param {string} name Clean player name
+	 * @returns {void}
+	 * @private
+	 */
+	function saveLastName( name ) {
+
+		try {
+			localStorage.setItem( nameKey(), name );
+		} catch ( error ) {
+
+			// Name remembering is a convenience and must stay optional.
+		}
+
+	}
+
+
+	/**
 	 * Clean, sort, and limit score data before it is displayed or persisted.
 	 *
 	 * @param {Object[]} scores Potential score entries
 	 * @param {number} [limit=10] Maximum output length
+	 * @param {Object} [options={}] Table options
 	 * @returns {{name:string, score:number}[]} Valid score entries
 	 * @private
 	 */
-	function normaliseScores( scores, limit = DEFAULT_LIMIT ) {
+	function normaliseScores( scores, limit = DEFAULT_LIMIT, options = {} ) {
 
 		if ( !Array.isArray( scores ) ) return [];
 
@@ -3943,11 +4278,50 @@ const bm = window.bm = window.bm || {};
 			.map(
 				entry => ( {
 					name: cleanName( entry.name ) || DEFAULT_NAME,
-					score: Math.floor( Number( entry.score ) ),
+					// Ordinary arcade scores remain integers. Times retain centiseconds,
+					// giving readable race-style tables without storing floating-point noise.
+					score: options.time
+						? Math.max( 0, Math.round( Number( entry.score ) * 100 ) ) / 100
+						: Math.floor( Number( entry.score ) ),
 				} )
 			)
-			.sort( ( a, b ) => b.score - a.score )
+			.sort( ( a, b ) => options.order === 'asc' ? a.score - b.score : b.score - a.score )
 			.slice( 0, limit );
+
+	}
+
+
+	/**
+	 * Format elapsed seconds as M:SS.CC, adding hours only when required.
+	 *
+	 * @param {number} seconds Elapsed time in seconds
+	 * @returns {string} Compact clock display
+	 * @private
+	 */
+	function formatTime( seconds ) {
+
+		const centiseconds = Math.max( 0, Math.round( Number( seconds ) * 100 ) || 0 );
+		const minutes = Math.floor( centiseconds / 6000 );
+		const secondPart = Math.floor( centiseconds / 100 ) % 60;
+		const fractionPart = centiseconds % 100;
+		const minutePart = minutes % 60;
+		const prefix = minutes >= 60 ? `${Math.floor( minutes / 60 )}:${String( minutePart ).padStart( 2, '0' )}` : minutePart;
+
+		return `${prefix}:${String( secondPart ).padStart( 2, '0' )}.${String( fractionPart ).padStart( 2, '0' )}`;
+
+	}
+
+
+	/**
+	 * Add comma thousands separators to an ordinary integer score.
+	 *
+	 * @param {number} score Numeric score
+	 * @returns {string} Readable score, such as 12,500
+	 * @private
+	 */
+	function formatNumber( score ) {
+
+		return String( score ).replace( /\B(?=(\d{3})+(?!\d))/g, ',' );
 
 	}
 
@@ -3963,25 +4337,8 @@ const bm = window.bm = window.bm || {};
 
 		return String( value || '' )
 			.toUpperCase()
-			.replace( /[^A-Z0-9!?.@#_-]/g, '' )
-			.slice( 0, 5 );
-
-	}
-
-
-	/**
-	 * Draw one line using the configured generic text renderer.
-	 *
-	 * @param {string} text Text to draw
-	 * @param {number} x Horizontal position
-	 * @param {number} y Vertical centre
-	 * @param {Object} options Display options
-	 * @returns {void}
-	 * @private
-	 */
-	function drawText( text, x, y, options ) {
-
-		bm.Draw.text( text, x, y, options );
+			.replace( /[^A-Z0-9]/g, '' )
+			.slice( 0, 10 );
 
 	}
 
@@ -4033,11 +4390,12 @@ const bm = window.bm = window.bm || {};
 	 * Save the current local table through the registered remote callback.
 	 *
 	 * @param {string} [listName='default'] Table name supplied to the game callback
+	 * @param {Object} [options={}] Local table options, such as time and order
 	 * @returns {Promise<*|null>} Callback result, or null without a handler
 	 */
-	bm.Highscores.saveRemote = async function( listName = 'default' ) {
+	bm.Highscores.saveRemote = async function( listName = 'default', options = {} ) {
 
-		return saveHandler ? await saveHandler( listName, bm.Highscores.load( listName ) ) : null;
+		return saveHandler ? await saveHandler( listName, bm.Highscores.load( listName, options ) ) : null;
 
 	};
 
@@ -4190,11 +4548,9 @@ const bm = window.bm = window.bm || {};
 			particle.x += particle.vx * deltaTime;
 			particle.y += particle.vy * deltaTime;
 			particle.angle += particle.spin * deltaTime;
-			particle.scale = bm.Math.lerp(
-				particle.startScale,
-				particle.endScale,
-				particle.age / particle.life
-			);
+			// Keep this tiny interpolation local so ordinary particles do not need
+			// to pull the otherwise optional math module into a jam build.
+			particle.scale = particle.startScale + ( particle.endScale - particle.startScale ) * particle.age / particle.life;
 
 			if ( particle.age >= particle.life ) {
 				particles.splice( index, 1 );
@@ -4367,7 +4723,7 @@ const bm = window.bm = window.bm || {};
 	 * @param {number} [volume=1] Initial gain from 0 to 1
 	 * @returns {void}
 	 */
-	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 1 ) {
+	bm.Audio.beep = function( frequency = 440, duration = 0.08, type = 'square', volume = 0.5 ) {
 
 		audioContext ||= new AudioContext();
 
@@ -4380,10 +4736,9 @@ const bm = window.bm = window.bm || {};
 		// Direct assignment is sufficient before the oscillator starts and is
 		// smaller than scheduling an identical immediate gain event.
 		gain.gain.value = volume;
-		// Hold the audible body of a short effect, then fade only its final quarter
-		// so it remains clear without ending in an abrupt speaker click.
-		gain.gain.setValueAtTime( volume, audioContext.currentTime + duration * .75 );
-		gain.gain.linearRampToValueAtTime( 0.001, audioContext.currentTime + duration );
+		// The optional final-quarter fade is currently disabled for louder effects.
+		// gain.gain.setValueAtTime( volume, audioContext.currentTime + duration * .75 );
+		// gain.gain.linearRampToValueAtTime( 0.001, audioContext.currentTime + duration );
 
 		oscillator.connect( gain ).connect( audioContext.destination );
 		oscillator.start();
@@ -4410,6 +4765,8 @@ const bm = window.bm = window.bm || {};
 	let loopTimer = 0;
 	let output;
 	let phraseStart = 0;
+	let song;
+	let pendingSong;
 
 
 	/**
@@ -4439,20 +4796,29 @@ const bm = window.bm = window.bm || {};
 			output = null;
 		}
 		phraseStart = 0;
+		song = undefined;
+		pendingSong = undefined;
 
 		if ( !tracks ) return;
 
 		audioContext ||= new AudioContext();
 		audioContext.resume();
 
-		const step = options.step ?? .25;
-		const loop = options.loop || 0;
-		const volume = options.volume ?? .15;
+		song = { tracks, options };
 		phraseStart = audioContext.currentTime + .05;
 
 
 		/** Schedule one phrase against Web Audio's stable clock. */
 		function playPhrase() {
+			// A queued edit becomes the next complete phrase, never an abrupt cut.
+			if ( pendingSong ) {
+				song = pendingSong;
+				pendingSong = undefined;
+			}
+
+			const step = song.options.step ?? .25;
+			const loop = song.options.loop || 0;
+			const volume = song.options.volume ?? .15;
 
 			const start = phraseStart;
 
@@ -4462,7 +4828,7 @@ const bm = window.bm = window.bm || {};
 			output.gain.value = volume;
 			output.connect( audioContext.destination );
 
-			for ( const track of tracks ) {
+			for ( const track of song.tracks ) {
 				const [ base, length, type, events ] = track;
 
 				for ( let index = 0; index < events.length; index += 2 ) {
@@ -4488,6 +4854,24 @@ const bm = window.bm = window.bm || {};
 
 
 		playPhrase();
+
+	};
+
+
+	/**
+	 * Queue replacement music for the following loop boundary.
+	 *
+	 * Existing notes complete normally, then the next phrase is scheduled using
+	 * the supplied tracks. This is useful for live music editors and does not
+	 * require a new browser audio gesture.
+	 *
+	 * @param {Array<[number, number, OscillatorType, number[]]>} tracks Replacement song tracks
+	 * @param {Object} [options={}] Replacement song-wide playback settings
+	 * @returns {void}
+	 */
+	bm.Music.update = function( tracks, options = {} ) {
+
+		if ( song && tracks ) pendingSong = { tracks, options };
 
 	};
 } )( bm );
