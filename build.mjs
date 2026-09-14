@@ -48,8 +48,8 @@ const MODULES = {
 	font:       { file: 'src/internal/font.js',         deps: [ 'core', 'assets' ] },
 	fontData:   { file: 'src/internal/font-data.js',    deps: [ 'font' ] },
 	input:      { file: 'src/internal/input.js',        deps: [ 'core' ] },
-	// Collision uses bm.Util.clamp() directly; it does not need the larger math
-	// module, so keep that helper dependency precise for tailored jam bundles.
+	// Collision shares the utility clamp helper but does not need the unrelated
+	// math module, avoiding duplicate helpers in typical renderer-based games.
 	collision:  { file: 'src/internal/collision.js',    deps: [ 'core', 'utilities' ] },
 	particles:  { file: 'src/internal/particles.js',    deps: [ 'core', 'renderer' ] },
 	// Explosion fragments call bm.asset() directly, so retain the asset module
@@ -228,7 +228,7 @@ function resolveModules( names ) {
  * @param {string[]} requested Requested module names
  * @param {string|null} [outputFile=null] Game bundle destination, if any
  * @param {string} [gameSource=''] Game script to minify with the library
- * @param {boolean} [jamMode=false] Mangle `_privateProperty` names for a jam build
+ * @param {boolean} [jamMode=false] Apply aggressive standalone jam minification
  * @returns {Promise<void>}
  */
 async function build( requested, outputFile = null, gameSource = '', jamMode = false ) {
@@ -257,15 +257,22 @@ async function build( requested, outputFile = null, gameSource = '', jamMode = f
 
 	if ( jamMode ) {
 
-		// Only mangle deliberate private properties, leaving browser and public APIs safe.
+		// This is safe only for a closed bundle: it rewrites every static custom
+		// property access in the library and game together. Browser built-ins and
+		// quoted properties keep their original names.
 		const jammed = await terserMinify(
 			outputCode,
 			{
-				compress: true,
+				compress: {
+					passes: 3,
+					toplevel: true,
+				},
 				mangle: {
+					toplevel: true,
 					properties: {
+						builtins: false,
 						keep_quoted: true,
-						regex: /^_/,
+						regex: /.*/,
 					},
 				},
 				format: { comments: false },
@@ -346,6 +353,10 @@ const gameOptionIndex = args.indexOf( '--game' );
 const outputOptionIndex = args.indexOf( '--out' );
 const gameFile = optionValue( args, '--game' );
 const outputFile = optionValue( args, '--out' );
+
+// The old experimental flag is now the standard behaviour of --jam.
+if ( args.includes( '--jam-all' ) ) throw new Error( '--jam-all is no longer needed; use --jam.' );
+
 const requested = args.filter(
 	( argument, index ) => ![ '--jam', '--watch' ].includes( argument ) && !isOptionArgument( index, gameOptionIndex, outputOptionIndex )
 );
