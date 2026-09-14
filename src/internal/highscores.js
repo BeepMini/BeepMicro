@@ -234,43 +234,51 @@
 	 * @param {Object} [options={}] Display options
 	 * @param {Object} [options.font] Vector font created by bm.Font.create()
 	 * @param {string} [options.title='HIGH SCORES'] Heading text
-	 * @param {number} [options.lineHeight=18] Distance between lines in pixels
+	 * @param {number} [options.lineHeight=20] Distance between lines in pixels
 	 * @param {number} [options.limit=10] Maximum visible entries
 	 * @param {'asc'|'desc'} [options.order='desc'] Display order; use asc for best times
 	 * @param {boolean} [options.time=false] Format scores as elapsed seconds
 	 * @param {number} [options.columnGap=10] Gap between the left-aligned columns
+	 * @param {boolean} [options.center=false] Centre the full table around x
 	 * @param {string|false} [options.emptyMessage='NO SCORES YET'] Text for an empty table; false hides it
 	 * @param {boolean} [options.screen=true] Draw in fixed UI space
 	 * @returns {void}
 	 */
 	bm.Highscores.draw = function( listName = DEFAULT_LIST, x = 0, y = 0, options = {} ) {
 
-		const lineHeight = options.lineHeight || 18;
+		const lineHeight = options.lineHeight || 20;
 		const scores = bm.Highscores.load( listName, options ).slice( 0, options.limit || DEFAULT_LIMIT );
 		const drawOptions = { screen: true, ...options, align: 'left' };
 		const emptyMessage = options.emptyMessage ?? 'NO SCORES YET';
 
 		if ( !scores.length ) {
 			// Keep the empty state on the same first-row baseline as a real entry.
-			if ( emptyMessage ) bm.Draw.text( emptyMessage, x, y + lineHeight, drawOptions );
+			if ( !emptyMessage ) return;
+
+			const messageX = options.center ? x - bm.Draw.textWidth( emptyMessage, drawOptions ) / 2 : x;
+
+			bm.Draw.text( emptyMessage, messageX, y + lineHeight, drawOptions );
 			return;
 		}
 
 		const gap = options.columnGap ?? 10;
 		const rankWidth = bm.Draw.textWidth( `${scores.length}.`, drawOptions );
 		const nameWidth = Math.max( 0, ...scores.map( entry => bm.Draw.textWidth( entry.name, drawOptions ) ) );
-		const nameX = x + rankWidth + gap;
+		const scoreTexts = scores.map( entry => options.time ? formatTime( entry.score ) : formatNumber( entry.score ) );
+		const scoreWidth = Math.max( 0, ...scoreTexts.map( score => bm.Draw.textWidth( score, drawOptions ) ) );
+		const tableX = options.center ? x - ( rankWidth + nameWidth + scoreWidth + gap * 2 ) / 2 : x;
+		const nameX = tableX + rankWidth + gap;
 		const scoreX = nameX + nameWidth + gap;
 
 		for ( let index = 0; index < scores.length; index++ ) {
 
 			const entry = scores[ index ];
-			const score = options.time ? formatTime( entry.score ) : formatNumber( entry.score );
+			const score = scoreTexts[ index ];
 			const rowY = y + ( index + 1 ) * lineHeight;
 
 			// Draw fields independently rather than padding strings. This works with
 			// proportional browser fonts and variable-width vector glyphs alike.
-			bm.Draw.text( `${index + 1}.`, x, rowY, drawOptions );
+			bm.Draw.text( `${index + 1}.`, tableX, rowY, drawOptions );
 			bm.Draw.text( entry.name, nameX, rowY, drawOptions );
 			// Scores are numeric internally, while both text backends receive text.
 			bm.Draw.text( String( score ), scoreX, rowY, drawOptions );
