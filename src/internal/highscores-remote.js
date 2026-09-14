@@ -43,11 +43,12 @@
 	 * Save the current local table through the registered remote callback.
 	 *
 	 * @param {string} [listName='default'] Table name supplied to the game callback
+	 * @param {Object} [options={}] Local table options, such as time and order
 	 * @returns {Promise<*|null>} Callback result, or null without a handler
 	 */
-	bm.Highscores.saveRemote = async function( listName = 'default' ) {
+	bm.Highscores.saveRemote = async function( listName = 'default', options = {} ) {
 
-		return saveHandler ? await saveHandler( listName, bm.Highscores.load( listName ) ) : null;
+		return saveHandler ? await saveHandler( listName, bm.Highscores.load( listName, options ) ) : null;
 
 	};
 
