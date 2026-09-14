@@ -3,22 +3,21 @@
 	/**
 	 * Optional final-frame vignette.
 	 *
-	 * This wraps presentation rather than changing every draw routine: one radial
-	 * gradient darkens the display edges after the completed vector frame exists.
+	 * One corner gradient is made once, then mirrored into every corner. This
+	 * avoids both a full-frame gradient fill and cache rebuilding on resize.
 	 */
-	// A gentle default suits the complete development bundle. Omit this optional
-	// module from a tailored game build when no vignette is wanted at all.
-	let strength = 0.75;
+	let strength = 0.35;
+	let mask;
 	const present = bm.Draw.present;
 
 
 	/**
-	 * Set the final-frame edge-darkening amount.
+	 * Set the final-frame corner-darkening amount.
 	 *
-	 * Passing zero disables the effect. The value is deliberately a single number
-	 * so games can tune it without carrying a larger post-processing system.
+	 * The cached mask stays opaque; alpha is applied only while compositing, so
+	 * changing strength is immediate and does not recreate the Canvas bitmap.
 	 *
-	 * @param {number} [amount=0] Edge opacity from 0 (off) to 1 (black)
+	 * @param {number} [amount=0] Corner opacity from 0 (off) to 1 (black)
 	 * @returns {void}
 	 */
 	bm.vignette = function( amount = 0 ) {
@@ -28,7 +27,37 @@
 	};
 
 
-	/** Present the normal frame, then darken its edges when the effect is enabled. */
+	/** Create the one reusable top-left corner mask from the first canvas size. */
+	function createMask( width, height ) {
+
+		if ( mask ) return;
+
+		const cornerWidth = width / 4;
+		const cornerHeight = height / 4;
+
+		mask = document.createElement( 'canvas' );
+		mask.width = cornerWidth;
+		mask.height = cornerHeight;
+
+		const context = mask.getContext( '2d' );
+		const size = cornerWidth * cornerWidth + cornerHeight * cornerHeight;
+		// The endpoint makes the transparent stop run exactly through both inner
+		// corners. This leaves a diagonal, corner-only fade with no crop seam.
+		const gradient = context.createLinearGradient(
+			0,
+			0,
+			cornerWidth * cornerHeight * cornerHeight / size,
+			cornerHeight * cornerWidth * cornerWidth / size
+		);
+
+		gradient.addColorStop( 0, '#000' );
+		gradient.addColorStop( 1, 'transparent' );
+		context.fillStyle = gradient;
+		context.fillRect( 0, 0, cornerWidth, cornerHeight );
+
+	}
+
+	/** Present the normal frame, then composite only its four vignette corners. */
 	bm.Draw.present = function() {
 
 		present();
@@ -38,24 +67,19 @@
 		const context = bm.Core.ctx;
 		const width = bm.Core.canvas.width;
 		const height = bm.Core.canvas.height;
-		const largestSide = Math.max( width, height );
-		// The outer ellipse radius is 115% of each canvas dimension, so it extends
-		// well beyond the visible frame and leaves the side midpoints unaffected.
-		const radius = largestSide * 1.15;
+		const cornerWidth = width / 4;
+		const cornerHeight = height / 4;
 
+		createMask( width, height );
 		context.save();
-		context.translate( width / 2, height / 2 );
-		// A scaled circular gradient becomes an ellipse that follows the canvas,
-		// rather than leaving the corners noticeably brighter on wide games.
-		context.scale( width / largestSide, height / largestSide );
-		// A 40% clear radius keeps the middle of each edge clear while the diagonal
-		// distance to each corner passes into the soft darkening range.
-		const gradient = context.createRadialGradient( 0, 0, radius * .4, 0, 0, radius );
-
-		gradient.addColorStop( 0, 'transparent' );
-		gradient.addColorStop( 1, `rgba( 0, 0, 0, ${strength} )` );
-		context.fillStyle = gradient;
-		context.fillRect( -radius, -radius, radius * 2, radius * 2 );
+		context.globalAlpha = strength;
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( -1, 0, 0, 1, width, 0 );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( 1, 0, 0, -1, 0, height );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
+		context.setTransform( -1, 0, 0, -1, width, height );
+		context.drawImage( mask, 0, 0, cornerWidth, cornerHeight );
 		context.restore();
 
 	};
