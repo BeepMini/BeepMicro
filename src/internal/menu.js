@@ -12,8 +12,9 @@
 	/**
 	 * Create a keyboard- and gamepad-friendly vertical menu.
 	 *
-	 * The calling game binds the named `up`, `down`, and `select` input actions.
-	 * Standard gamepads already provide up/down and select support through Input.
+	 * The default `up`, `down`, and `select` actions work immediately with arrow
+	 * keys/WASD and D-pad/left stick/A; games may replace any action binding when
+	 * needed.
 	 *
 	 * @param {(string|Object)[]} items Menu labels or item objects
 	 * @param {string} [items[].label] Label shown for an item object

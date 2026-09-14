@@ -1,14 +1,57 @@
 ( function( bm ) {
 
 	/**
-	 * Action-based keyboard input for real-time games.
+	 * Action-based keyboard and standard-gamepad input for real-time games.
+	 *
+	 * Keyboard and controller sources are combined behind named actions, so one
+	 * `held()` or `pressed()` check works for either device. Common actions need
+	 * no setup:
+	 *
+	 * - Movement: `left`, `right`, `up`, and `down` use arrow keys or WASD plus
+	 *   the D-pad or left stick.
+	 * - Face buttons: `buttonA` and `buttonB` use X/C plus gamepad A/B.
+	 * - Primary actions: `fire`, `action`, `launch`, `jump`, `shoot`, `play`, and
+	 *   `next` use Space plus gamepad A.
+	 * - Confirmation: `select` and `confirm` use Enter or Space plus gamepad A.
+	 * - Navigation: `restart` uses R/Start; `pause` uses Escape/Start; and `back`
+	 *   or `cancel` use Escape/gamepad B.
+	 *
+	 * `bind()` replaces an action's keyboard defaults only. Its standard gamepad
+	 * mapping remains active, while `bindGamepad()` defines custom gamepad actions.
+	 *
+	 * @example
+	 * if ( bm.Input.held( 'left' ) ) player.x -= speed * deltaTime;
+	 * if ( bm.Input.pressed( 'jump' ) ) jump();
+	 * if ( bm.Input.pressed( 'buttonB' ) ) openMap();
 	 */
 	bm.Input = {};
 
 	// Physical key state is private; games use named actions through bm.Input.
 	const heldKeys = new Set();
 	const pressedKeys = new Set();
-	const bindings = {};
+	/** Common actions work immediately with familiar keyboard controls. */
+	const bindings = {
+		left: [ 'ArrowLeft', 'KeyA' ],
+		right: [ 'ArrowRight', 'KeyD' ],
+		up: [ 'ArrowUp', 'KeyW' ],
+		down: [ 'ArrowDown', 'KeyS' ],
+		// Pico-8-style face buttons keep short letter action names free for games.
+		buttonA: [ 'KeyX' ],
+		buttonB: [ 'KeyC' ],
+		fire: [ 'Space' ],
+		action: [ 'Space' ],
+		launch: [ 'Space' ],
+		jump: [ 'Space' ],
+		shoot: [ 'Space' ],
+		play: [ 'Space' ],
+		next: [ 'Space' ],
+		select: [ 'Enter', 'Space' ],
+		confirm: [ 'Enter', 'Space' ],
+		restart: [ 'KeyR' ],
+		pause: [ 'Escape' ],
+		back: [ 'Escape' ],
+		cancel: [ 'Escape' ],
+	};
 	const previousGamepadActions = new Set();
 	const GAMEPAD_DEAD_ZONE = 0.45;
 
@@ -23,18 +66,31 @@
 		right: { buttons: [ 15 ], axis: { index: 0, direction: 1 } },
 		up: { buttons: [ 12 ], axis: { index: 1, direction: -1 } },
 		down: { buttons: [ 13 ], axis: { index: 1, direction: 1 } },
+		buttonA: { buttons: [ 0 ] },
+		buttonB: { buttons: [ 1 ] },
 		fire: { buttons: [ 0 ] },
 		action: { buttons: [ 0 ] },
 		launch: { buttons: [ 0 ] },
+		jump: { buttons: [ 0 ] },
+		shoot: { buttons: [ 0 ] },
+		play: { buttons: [ 0 ] },
+		next: { buttons: [ 0 ] },
 		select: { buttons: [ 0, 9 ] },
+		confirm: { buttons: [ 0 ] },
 		restart: { buttons: [ 9 ] },
+		pause: { buttons: [ 9 ] },
+		back: { buttons: [ 1 ] },
+		cancel: { buttons: [ 1 ] },
 	};
 
 
 	/**
 	 * Associate one or more physical keyboard codes with a game action.
 	 *
-	 * @param {string} action Game-defined action name
+	 * This replaces the action's default keyboard keys but leaves its standard
+	 * gamepad mapping intact. Use bindGamepad() to customise that mapping too.
+	 *
+	 * @param {string} action Game-defined action name; may replace a standard action
 	 * @param {string|string[]} keys KeyboardEvent.code values
 	 * @returns {void}
 	 */
@@ -67,7 +123,7 @@
 	/**
 	 * Check whether an action is currently held down.
 	 *
-	 * @param {string} action Action name
+	 * @param {string} action Action name, such as left, jump, buttonA, or a custom binding
 	 * @returns {boolean} True while any bound key is held
 	 */
 	bm.Input.held = function( action ) {
@@ -82,7 +138,7 @@
 	/**
 	 * Check whether an action was pressed during the current game frame.
 	 *
-	 * @param {string} action Action name
+	 * @param {string} action Action name, such as select, buttonA, or a custom binding
 	 * @returns {boolean} True only during the first frame of a key press
 	 */
 	bm.Input.pressed = function( action ) {
