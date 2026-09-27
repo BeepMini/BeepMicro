@@ -15,6 +15,7 @@
 	 * Add one configurable vector particle.
 	 *
 	 * @param {Object} particle Particle properties
+	 * @param {*} [particle.group=null] Optional render-group ID
 	 * @returns {void}
 	 */
 	bm.Particles.add = function( particle ) {
@@ -28,11 +29,14 @@
 			spin: 0,
 			scale: 1,
 			endScale: 0,
+			group: null,
 			...particle,
 		};
 
 		// Remember the original scale so update() can interpolate towards endScale.
 		nextParticle.startScale = nextParticle.scale;
+		// Undefined means ungrouped too, leaving null available as its draw filter.
+		nextParticle.group ??= null;
 		particles.push( nextParticle );
 
 	};
@@ -71,15 +75,19 @@
 	 * Draw every active particle through the normal vector renderer.
 	 *
 	 * Optional offsets let particles remain in world coordinates while a camera
-	 * scrolls the view. Existing `bm.Particles.draw()` calls remain unchanged.
+	 * scrolls the view. Omitting group draws every particle, preserving existing
+	 * calls; provide a group ID to draw only that layer, or null for ungrouped.
 	 *
 	 * @param {number} [offsetX=0] Horizontal camera offset to subtract
 	 * @param {number} [offsetY=0] Vertical camera offset to subtract
+	 * @param {*} [group] Group ID to render; undefined renders all and null renders ungrouped
 	 * @returns {void}
 	 */
-	bm.Particles.draw = function( offsetX = 0, offsetY = 0 ) {
+	bm.Particles.draw = function( offsetX = 0, offsetY = 0, group = undefined ) {
 
 		for ( const particle of particles ) {
+
+			if ( group !== undefined && particle.group !== group ) continue;
 
 			bm.Draw.asset(
 				particle.asset,
