@@ -62,7 +62,9 @@
 
 		bm.Draw._prepareLineContext( context, options );
 		// Canvas text is filled rather than stroked, so mirror the normal draw colour.
-		context.fillStyle = options.colour || '#ffffff';
+		// Match vector primitives: accept British colour plus color/stroke aliases.
+		// stroke:false only applies to vector outlines, not this fill-based text.
+		context.fillStyle = options.colour ?? options.color ?? ( options.stroke === false ? '#ffffff' : options.stroke ?? '#ffffff' );
 		context.font = font;
 		context.textAlign = options.align || 'left';
 		context.textBaseline = options.baseline || 'alphabetic';
