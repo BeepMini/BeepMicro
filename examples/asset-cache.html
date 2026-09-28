@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Cached Assets</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Cached vector assets</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p>One dense flattened forest asset is rasterised once, then drawn repeatedly as a bitmap at different live scales.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Builds ordinary flattened path data similar to a compound-asset export. */
+		function createForest() {
+
+			const paths = [];
+
+			for ( let index = 0; index < 32; index++ ) {
+				const x = index % 8 * 24 - 84;
+				const y = Math.floor( index / 8 ) * 30 - 48;
+
+				paths.push( [ [ x, y + 16 ], [ x + 10, y - 12 ], [ x + 20, y + 16 ], [ x, y + 16 ] ] );
+				paths.push( [ [ x + 9, y + 16 ], [ x + 11, y + 25 ] ] );
+			}
+
+			return bm.asset( paths );
+
+		}
+
+
+		/** Reuses one cached appearance while position, rotation, and scale stay dynamic. */
+		( function() {
+			const forest = createForest();
+			let time = 0;
+
+			bm.init( { canvas: document.querySelector( '#game' ) } );
+			bm.frame(
+				deltaTime => { time += deltaTime; },
+				() => {
+					bm.Draw.clear( '#10233a' );
+					const appearance = { cache: true, colour: '#8be074', fill: '#1d513e' };
+					const pulseScale = 1 + Math.sin( time * 2 ) * .35;
+
+					bm.Draw.asset( forest, 115, 205, { ...appearance, scale: .55 } );
+					bm.Draw.asset( forest, 320, 205, { ...appearance, angle: Math.sin( time ) * .04, scale: 1 } );
+					bm.Draw.asset( forest, 530, 205, { ...appearance, scale: pulseScale } );
+					bm.Draw.text( 'ONE CACHED FOREST / LIVE SCALE', 320, 35, { align: 'center', size: 16 } );
+					bm.Draw.text( '.55×', 115, 325, { align: 'center', size: 12, colour: '#8be074' } );
+					bm.Draw.text( '1×', 320, 325, { align: 'center', size: 12, colour: '#8be074' } );
+					bm.Draw.text( 'PULSING', 530, 325, { align: 'center', size: 12, colour: '#8be074' } );
+				}
+			);
+		} )();
+	</script>
+</body>
+</html>

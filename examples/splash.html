@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Splash screen</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Splash screen</h1>
+		<canvas id="game" width="640" height="360"></canvas>
+		<p>Click or tap the canvas, press <kbd>Enter</kbd>/<kbd>Space</kbd>, or use gamepad A/Start.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Shows the optional standard start screen before the game loop begins. */
+		( function() {
+			bm.init( { canvas: document.querySelector( '#game' ) } );
+
+			/** Start the game from a browser-approved input gesture. */
+			function startGame() {
+
+				bm.Audio.beep( 660, .12, 'triangle' );
+				bm.frame( undefined, function() {
+					bm.Draw.clear();
+					bm.Draw.text( 'GAME STARTED', 320, 165, { align: 'center', size: 24, colour: '#b8ff97', screen: true } );
+					bm.Draw.text( 'AUDIO CAN NOW PLAY', 320, 205, { align: 'center', size: 14, colour: '#77e8ff', screen: true } );
+				} );
+
+			}
+
+			bm.Splash.show( startGame, {
+				title: 'BEEPMICRO',
+				message: 'CLICK TO START',
+			} );
+		} )();
+	</script>
+</body>
+</html>

@@ -37,7 +37,7 @@
 			function render() {
 				bm.Draw.clear();
 				bm.Draw.text( `GLOW ${Number( strength.value ).toFixed( 1 )}`, 320, 55, { align: 'center', size: 18, colour: '#77e8ff' } );
-				bm.Draw.asset( ship, 320, 190, { angle, scale: 2.5, colour: '#b8ff97', additive: true, width: 2 } );
+				bm.Draw.asset( ship, 320, 190, { angle, scale: 2.5, colour: '#b8ff97', width: 2 } );
 				bm.Draw.text( 'CLICK PULSE GLOW FOR A TEMPORARY BURST', 320, 320, { align: 'center', size: 14, colour: '#ffcf70' } );
 			}
 

@@ -4,5 +4,5 @@
 <script src="../dist/beepmicro.js"></script><script>
 /** Shows BeepMicro's shared vector asset format. */
 bm.init( { canvas: document.querySelector( '#game' ) } ); const diamond = bm.asset( [ [ [ 0, -20 ], [ 20, 0 ], [ 0, 20 ], [ -20, 0 ], [ 0, -20 ] ] ] ); let time = 0;
-bm.frame( dt => time += dt, () => { bm.Draw.clear(); bm.Draw.asset( diamond, 160, 150, { angle: time, colour: '#77e8ff', glow: 8, additive: true } ); bm.Draw.asset( diamond, 320, 150, { scale: 2, angle: -time * .7, colour: '#ff7696', width: 2 } ); bm.Draw.asset( diamond, 500, 150, { scale: .65, angle: time * 1.4, colour: '#b8ff97', glow: 12, additive: true } ); } );
+bm.frame( dt => time += dt, () => { bm.Draw.clear(); bm.Draw.asset( diamond, 160, 150, { angle: time, colour: '#77e8ff', glow: 8 } ); bm.Draw.asset( diamond, 320, 150, { scale: 2, angle: -time * .7, colour: '#ff7696', width: 2 } ); bm.Draw.asset( diamond, 500, 150, { scale: .65, angle: time * 1.4, colour: '#b8ff97', glow: 12 } ); } );
 </script></body></html>

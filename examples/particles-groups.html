@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>BeepMicro: Particle Groups</title>
+	<link rel="stylesheet" href="example.css">
+</head>
+<body>
+	<main>
+		<h1>Particle groups</h1>
+		<canvas id="game" width="640" height="300"></canvas>
+		<p>Click the water to create ripples behind the boat and sparks in front of it.</p>
+	</main>
+	<script src="../dist/beepmicro.js"></script>
+	<script>
+		/** Demonstrates rendering particle groups on either side of one vector asset. */
+		( function() {
+			const canvas = document.querySelector( '#game' );
+			const ripple = bm.Shapes.polygon( 12, 8 );
+			const spark = bm.Shapes.cross( 7 );
+			const boat = bm.asset( [ [ [ -38, -8 ], [ 38, -8 ], [ 22, 12 ], [ -22, 12 ], [ -38, -8 ] ] ] );
+			const boatX = 320;
+			const boatY = 155;
+
+			bm.init( { canvas } );
+
+			/** Create two effect types, each assigned to a separate render group. */
+			function addWake( x, y ) {
+
+				for ( let index = 0; index < 12; index++ ) {
+					bm.Particles.add( {
+						asset: ripple,
+						x,
+						y,
+						vx: bm.Util.random( -55, 55 ),
+						vy: bm.Util.random( 15, 65 ),
+						life: .8,
+						scale: .35,
+						endScale: 1.4,
+						colour: '#77e8ff',
+						group: 'water',
+					} );
+				}
+
+				for ( let index = 0; index < 8; index++ ) {
+					bm.Particles.add( {
+						asset: spark,
+						x,
+						y,
+						vx: bm.Util.random( -85, 85 ),
+						vy: bm.Util.random( -100, -25 ),
+						life: .55,
+						spin: bm.Util.random( -7, 7 ),
+						colour: '#ffcf70',
+						group: 'effects',
+					} );
+				}
+
+			}
+
+
+		canvas.addEventListener( 'pointerdown', event => {
+
+			const point = bm.pointerPosition( event );
+
+			addWake( point.x, point.y );
+
+		} );
+
+
+		bm.frame(
+			deltaTime => bm.Particles.update( deltaTime ),
+			() => {
+				bm.Draw.clear( '#0b2840' );
+				bm.Particles.draw( 0, 0, 'water' );
+				bm.Draw.asset( boat, boatX, boatY, { colour: '#ffffff', fill: '#1a526f', scale: 1.6 } );
+				bm.Particles.draw( 0, 0, 'effects' );
+				bm.Draw.text( 'WATER  /  BOAT  /  EFFECTS', 320, 36, { align: 'center', size: 16 } );
+			}
+		);
+		} )();
+	</script>
+</body>
+</html>

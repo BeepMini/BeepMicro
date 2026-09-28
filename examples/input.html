@@ -4,5 +4,5 @@
 <script src="../dist/beepmicro.js"></script><script>
 /** Uses the built-in left and right actions for keyboard and gamepad movement. */
 bm.init( { canvas: document.querySelector( '#game' ) } ); const ship = bm.asset( [ [ [ -15, 10 ], [ 0, -14 ], [ 15, 10 ], [ 0, 5 ], [ -15, 10 ] ] ] ); let x = 320;
-bm.frame( dt => { x += ( bm.Input.held( 'right' ) - bm.Input.held( 'left' ) ) * 260 * dt; x = bm.Util.clamp( x, 20, 620 ); bm.Input.endFrame(); }, () => { bm.Draw.clear(); bm.Draw.asset( ship, x, 120, { colour: '#b8ff97', glow: 7, additive: true } ); } );
+bm.frame( dt => { x += ( bm.Input.held( 'right' ) - bm.Input.held( 'left' ) ) * 260 * dt; x = bm.Util.clamp( x, 20, 620 ); bm.Input.endFrame(); }, () => { bm.Draw.clear(); bm.Draw.asset( ship, x, 120, { colour: '#b8ff97', glow: 7 } ); } );
 </script></body></html>
