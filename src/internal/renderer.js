@@ -4,7 +4,7 @@
 	 * Vector drawing and final-frame presentation.
 	 *
 	 * Artwork is drawn once to a private line canvas. Each stroke creates its own
-	 * additive Canvas shadow glow before its crisp line is added on top. This keeps
+	 * normal Canvas shadow glow before its crisp line is added on top. This keeps
 	 * the final presentation pass tiny while leaving solid fills clean and sharp.
 	 */
 	bm.Draw = {};
@@ -22,8 +22,6 @@
 	let alphaTransition = null;
 	let worldCullBounds;
 	let screenCullBounds;
-	// Normal compositing keeps blurred glow affordable on lower-powered hardware.
-	const GLOW_BLEND = 'source-over';
 
 
 	/**
@@ -329,10 +327,11 @@
 	 *
 	 * @param {CanvasRenderingContext2D} context Target line-layer context
 	 * @param {Object} options Vector draw options
-	 * @param {string} [options.colour='#ffffff'] Stroke colour
+	 * @param {string} [options.colour='#ffffff'] Preferred stroke colour
+	 * @param {string} [options.color] American spelling alias for colour
+	 * @param {string|false} [options.stroke] Stroke-colour alias; false hides the outline
 	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Stroke width in pixels
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
-	 * @param {boolean} [options.additive=false] Use lighter blend mode for the crisp stroke
 	 * @returns {void}
 	 * @private
 	 */
@@ -341,7 +340,7 @@
 		const zoom = cameraZoom( options.screen );
 
 		context.save();
-		context.strokeStyle = options.colour || '#ffffff';
+		context.strokeStyle = ( options.colour ?? options.color ?? options.stroke ?? '#ffffff' ) || 'transparent';
 		// Camera zoom changes world geometry, but vector strokes retain their
 		// configured screen-pixel thickness just as they do for asset scaling.
 		context.lineWidth = ( options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ] ) / zoom;
@@ -358,8 +357,8 @@
 	 *
 	 * Canvas shadows are generated as the stroke is drawn, eliminating the old
 	 * full-canvas blur passes. It is shared by paths, dots, and browser text so
-	 * their glow state cannot drift apart. The glow pass is always additive;
-	 * `additive` only changes the final crisp operation.
+	 * their glow state cannot drift apart. Both passes use ordinary transparency,
+	 * which is substantially faster than blend modes on slower hardware.
 	 *
 	 * @param {CanvasRenderingContext2D} context Configured vector-layer context
 	 * @param {Object} options Original vector draw options
@@ -375,7 +374,7 @@
 		// Omitted glow follows the line colour; a CSS colour overrides only the
 		// shadow, while false is useful for quiet HUD and background artwork.
 		if ( options.glow !== false && glowAmount > 0 ) {
-			context.globalCompositeOperation = GLOW_BLEND;
+			context.globalCompositeOperation = 'source-over';
 			context.shadowColor = options.glow || colour;
 			context.shadowBlur = bm.CONFIG[ CONFIG_GLOW_BLUR ] * Math.max( .2, Math.sqrt( glowStrength ) );
 
@@ -390,7 +389,7 @@
 		context.shadowBlur = 0;
 		context.shadowColor = 'transparent';
 		context.globalAlpha = alpha;
-		context.globalCompositeOperation = options.additive ? 'lighter' : 'source-over';
+		context.globalCompositeOperation = 'source-over';
 		draw();
 
 	}
@@ -491,13 +490,15 @@
 	 * @param {Object} [options={}] Draw options
 	 * @param {number} [options.scale=1] Asset scale
 	 * @param {number} [options.angle=0] Rotation in radians
-	 * @param {string} [options.colour='#ffffff'] Stroke colour
+	 * @param {string} [options.colour='#ffffff'] Preferred stroke colour
+	 * @param {string} [options.color] American spelling alias for colour
+	 * @param {string|false} [options.stroke] Stroke-colour alias; false draws only the fill
 	 * @param {number} [options.width=bm.CONFIG[CONFIG_LINE_WIDTH]] Screen-pixel stroke width
 	 * @param {number} [options.alpha=1] Opacity from 0 to 1
 	 * @param {string} [options.fill] Fill colour for closed paths
 	 * @param {boolean} [options.forceFill=false] Fill open paths by closing them visually
 	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
-	 * @param {boolean} [options.additive=false] Use lighter blend mode on the line layer
+	 * @param {boolean} [options.cache=false] Use the optional natural-scale bitmap cache
 	 * @returns {void}
 	 */
 	bm.Draw.asset = function( asset, x, y, options = {} ) {
@@ -506,7 +507,7 @@
 		// Hand-authored asset objects without the cached radius stay drawable.
 		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale );
 
-		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
+		if ( !assetVisible( asset, x, y, options ) ) return;
 
 		const context = ensureLineLayer( options.screen );
 
@@ -545,6 +546,8 @@
 			if ( path.length === 0 ) continue;
 
 			if ( path.length === 1 ) {
+				if ( options.stroke === false ) continue;
+
 				// Canvas does not reliably display a zero-length stroke. Draw a filled
 				// round dot instead, with a diameter 1.5× the active line width. This
 				// keeps punctuation clear at small font sizes and dots easy to see.
@@ -583,13 +586,13 @@
 			// Open artwork normally stays open. forceFill deliberately closes only the
 			// filled area, leaving the original stroke path unchanged.
 			if ( fill && ( isClosed || forceFill ) ) {
-				// A preceding additive crisp stroke must never affect this path's fill.
+				// A preceding stroke must never affect this path's normal fill.
 				context.globalCompositeOperation = 'source-over';
 				context.fillStyle = fill;
 				context.fill();
 			}
 
-			drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+			if ( options.stroke !== false ) drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 
 		}
 
@@ -657,7 +660,7 @@
 		context.beginPath();
 		context.moveTo( x1, y1 );
 		context.quadraticCurveTo( controlX, controlY, x2, y2 );
-		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+		if ( options.stroke !== false ) drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
@@ -669,7 +672,7 @@
 	 * @param {number} x Circle centre horizontal position
 	 * @param {number} y Circle centre vertical position
 	 * @param {number} radius Circle radius
-	 * @param {Object} [options={}] Stroke options
+	 * @param {Object} [options={}] Stroke options; colour, color, and stroke are accepted
 	 * @param {string} [options.fill] Interior fill colour
 	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @returns {void}
@@ -689,7 +692,6 @@
 			context.fill();
 		}
 
-		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
