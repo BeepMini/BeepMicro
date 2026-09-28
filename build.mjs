@@ -36,11 +36,21 @@ const MODULES = {
 	// assets separate saves bytes for games that draw only lines, curves, circles,
 	// or Canvas text; game use of bm.asset() still includes it automatically.
 	renderer:   { file: 'src/internal/renderer.js',     deps: [ 'core', 'utilities' ] },
+	// Bitmap caching wraps only Draw.asset(), keeping all other primitives and
+	// games without cache:true free from its off-screen canvas code.
+	assetCache: { file: 'src/internal/asset-cache.js',   deps: [ 'renderer' ] },
+	// Development helpers are never part of ordinary or jam builds.
+	debug:      { file: 'src/internal/debug.js',         deps: [] , debug: true },
+	// The profiler wraps final presentation so its overlay cannot affect timings.
+	profile:    { file: 'src/internal/profile.js',       deps: [ 'renderer' ], debug: true },
 	vignette:   { file: 'src/internal/vignette.js',     deps: [ 'renderer' ] },
 	lineStyles: { file: 'src/internal/line-styles.js',  deps: [ 'renderer' ] },
 	vectorText: { file: 'src/internal/vector-text.js',  deps: [ 'renderer', 'fontData' ] },
 	canvasText: { file: 'src/internal/canvas-text.js',  deps: [ 'renderer' ] },
 	text:       { file: 'src/internal/text.js',         deps: [ 'renderer' ] },
+	// The start screen is deliberately separate so games that begin immediately
+	// do not pay for its text, pointer, keyboard, or gamepad handling.
+	splash:     { file: 'src/internal/splash.js',       deps: [ 'core', 'text' ] },
 	scenes:     { file: 'src/internal/scenes.js',       deps: [ 'core' ] },
 	menu:       { file: 'src/internal/menu.js',         deps: [ 'core', 'text', 'input' ] },
 	highscores: { file: 'src/internal/highscores.js',   deps: [ 'core', 'text' ] },
@@ -71,6 +81,7 @@ const MODULES = {
 const API_MODULES = {
 	Audio:      'audio',
 	Collision:  'collision',
+	Debug:      'debug',
 	Draw:       'renderer',
 	Font:       'font',
 	Highscores: 'highscores',
@@ -79,8 +90,10 @@ const API_MODULES = {
 	Music:      'music',
 	Menu:       'menu',
 	Particles:  'particles',
+	Profile:    'profile',
 	Scenes:     'scenes',
 	Shapes:     'shapes',
+	Splash:     'splash',
 	Util:       'utilities',
 	asset:      'assets',
 	pulseGlow:  'renderer',
@@ -157,7 +170,7 @@ function detectGameModules( source ) {
 
 	// Text backends extend bm.Draw. Generic text follows the static config choice,
 	// letting a size-focused game select browser text without shipping glyph data.
-	const usesGenericText = /\bbm\.(?:Draw\.(?:text|textWidth)|Menu|Highscores)\b/.test( source );
+	const usesGenericText = /\bbm\.(?:Draw\.(?:text|textWidth)|Menu|Highscores|Splash)\b/.test( source );
 	const usesCanvasBackend = /\b(?:TEXT_RENDERER|CONFIG_TEXT_RENDERER)\s*\]?\s*(?::|=)\s*['"]canvas['"]/.test( source );
 
 	if ( usesGenericText ) {
@@ -177,6 +190,12 @@ function detectGameModules( source ) {
 	// ordinary object literals and include the small extension automatically.
 	if ( /\bstyle\s*:\s*['"](?:dashed|dotted)['"]/.test( source ) ) {
 		modules.add( 'lineStyles' );
+	}
+
+	// Asset caching is also option-based. Literal cache:true use stays automatic,
+	// while dynamic options may include assetCache explicitly in a custom build.
+	if ( /\bcache\s*:\s*true\b/.test( source ) ) {
+		modules.add( 'assetCache' );
 	}
 
 	return { modules: [ ...modules ], names: [ ...names ].sort(), unknown };
@@ -349,6 +368,7 @@ function isOptionArgument( index, gameOptionIndex, outputOptionIndex ) {
 const args = process.argv.slice( 2 );
 const watchMode = args.includes( '--watch' );
 const jamMode = args.includes( '--jam' );
+const debugMode = args.includes( '--debug' );
 const gameOptionIndex = args.indexOf( '--game' );
 const outputOptionIndex = args.indexOf( '--out' );
 const gameFile = optionValue( args, '--game' );
@@ -356,9 +376,10 @@ const outputFile = optionValue( args, '--out' );
 
 // The old experimental flag is now the standard behaviour of --jam.
 if ( args.includes( '--jam-all' ) ) throw new Error( '--jam-all is no longer needed; use --jam.' );
+if ( jamMode && debugMode ) throw new Error( '--debug is for profiling and cannot be used with --jam.' );
 
 const requested = args.filter(
-	( argument, index ) => ![ '--jam', '--watch' ].includes( argument ) && !isOptionArgument( index, gameOptionIndex, outputOptionIndex )
+	( argument, index ) => ![ '--jam', '--watch', '--debug' ].includes( argument ) && !isOptionArgument( index, gameOptionIndex, outputOptionIndex )
 );
 
 
@@ -374,6 +395,13 @@ if ( gameFile ) {
 
 	const gameSource = await readFile( gameFile, 'utf8' );
 	const detected = detectGameModules( gameSource );
+	if ( jamMode && detected.modules.some( name => MODULES[ name ]?.debug ) ) {
+		throw new Error( 'Development helpers are unavailable in --jam builds; remove profiling calls before packaging.' );
+	}
+	if ( !debugMode && detected.modules.includes( 'profile' ) ) {
+		throw new Error( 'bm.Profile is development-only; use --debug or remove profiling calls.' );
+	}
+	if ( debugMode ) detected.modules.push( 'debug' );
 
 	console.log( `Detected bm APIs: ${detected.names.join( ', ' ) || 'none'}` );
 
@@ -395,7 +423,7 @@ if ( gameFile ) {
 		throw new Error( '--out without --game requires one or more module names.' );
 	}
 
-	await build( requested.length ? requested : Object.keys( MODULES ), outputFile );
+	await build( requested.length ? requested : Object.keys( MODULES ).filter( name => debugMode || !MODULES[ name ].debug ), outputFile );
 
 }
 
@@ -428,12 +456,19 @@ if ( watchMode ) {
 
 				const gameSource = await readFile( gameFile, 'utf8' );
 				const detected = detectGameModules( gameSource );
+				if ( jamMode && detected.modules.some( name => MODULES[ name ]?.debug ) ) {
+					throw new Error( 'Development helpers are unavailable in --jam builds; remove profiling calls before packaging.' );
+				}
+				if ( !debugMode && detected.modules.includes( 'profile' ) ) {
+					throw new Error( 'bm.Profile is development-only; use --debug or remove profiling calls.' );
+				}
+				if ( debugMode ) detected.modules.push( 'debug' );
 
 				await build( detected.modules, outputFile, gameSource, jamMode );
 
 			} else {
 
-				await build( requested.length ? requested : Object.keys( MODULES ) );
+				await build( requested.length ? requested : Object.keys( MODULES ).filter( name => debugMode || !MODULES[ name ].debug ) );
 
 			}
 
