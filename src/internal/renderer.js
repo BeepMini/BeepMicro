@@ -454,6 +454,26 @@
 
 
 	/**
+	 * Return the logical half-width occupied by a fixed-screen-pixel stroke.
+	 *
+	 * World-camera zoom changes geometry space while line widths stay fixed on
+	 * screen, so culling needs the inverse zoom just as drawing does.
+	 *
+	 * @param {Object} [options={}] Vector draw options
+	 * The extra logical pixel protects edge cases from fractional transforms and
+	 * Canvas rasterisation, even when a game uses a small global cull buffer.
+	 *
+	 * @returns {number} Stroke extent beyond the path in logical coordinates
+	 * @private
+	 */
+	function cullPadding( options = {} ) {
+
+		return Math.abs( options.width ?? bm.CONFIG[ CONFIG_LINE_WIDTH ] ) / cameraZoom( options.screen ) / 2 + 1;
+
+	}
+
+
+	/**
 	 * Provide optional renderer modules with the private crisp-line context.
 	 *
 	 * The leading underscore marks these helpers as internal build-module glue,
@@ -482,6 +502,34 @@
 
 
 	/**
+	 * Check an asset against the same conservative bounds used by normal drawing.
+	 *
+	 * Optional renderer extensions reuse this instead of duplicating camera-aware
+	 * culling logic, keeping cached and uncached assets visually identical.
+	 *
+	 * @param {Object} asset Native vector asset
+	 * @param {number} x World horizontal position
+	 * @param {number} y World vertical position
+	 * @param {Object} [options={}] Asset draw options
+	 * @returns {boolean} True when the asset should be drawn
+	 * @private
+	 */
+	function assetVisible( asset, x, y, options = {} ) {
+
+		const scale = options.scale || 1;
+		// Hand-authored asset objects without the cached radius stay drawable.
+		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale ) + cullPadding( options );
+
+		return isVisible( x - radius, y - radius, x + radius, y + radius, options.screen );
+
+	}
+
+
+	/** Internal extension hook for camera-aware native-asset culling. */
+	bm.Draw._assetVisible = assetVisible;
+
+
+	/**
 	 * Draw a native vector asset.
 	 *
 	 * @param {Object} asset Asset created by bm.asset()
@@ -504,8 +552,6 @@
 	bm.Draw.asset = function( asset, x, y, options = {} ) {
 
 		const scale = options.scale || 1;
-		// Hand-authored asset objects without the cached radius stay drawable.
-		const radius = ( asset.radius ?? Infinity ) * Math.abs( scale );
 
 		if ( !assetVisible( asset, x, y, options ) ) return;
 
@@ -606,13 +652,15 @@
 	 * @param {number} y1 Line start vertical position
 	 * @param {number} x2 Line end horizontal position
 	 * @param {number} y2 Line end vertical position
-	 * @param {Object} [options={}] Stroke options
+	 * @param {Object} [options={}] Stroke options; colour, color, and stroke are accepted
 	 * @param {boolean} [options.screen=false] Ignore world-camera zoom for UI drawing
 	 * @returns {void}
 	 */
 	bm.Draw.line = function( x1, y1, x2, y2, options = {} ) {
 
-		if ( !isVisible( Math.min( x1, x2 ), Math.min( y1, y2 ), Math.max( x1, x2 ), Math.max( y1, y2 ), options.screen ) ) return;
+		const padding = cullPadding( options );
+
+		if ( !isVisible( Math.min( x1, x2 ) - padding, Math.min( y1, y2 ) - padding, Math.max( x1, x2 ) + padding, Math.max( y1, y2 ) + padding, options.screen ) ) return;
 
 		const context = ensureLineLayer( options.screen );
 
@@ -620,7 +668,7 @@
 		context.beginPath();
 		context.moveTo( x1, y1 );
 		context.lineTo( x2, y2 );
-		drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
+		if ( options.stroke !== false ) drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
@@ -646,11 +694,13 @@
 	 */
 	bm.Draw.curve = function( x1, y1, controlX, controlY, x2, y2, options = {} ) {
 
+		const padding = cullPadding( options );
+
 		if ( !isVisible(
-			Math.min( x1, controlX, x2 ),
-			Math.min( y1, controlY, y2 ),
-			Math.max( x1, controlX, x2 ),
-			Math.max( y1, controlY, y2 ),
+			Math.min( x1, controlX, x2 ) - padding,
+			Math.min( y1, controlY, y2 ) - padding,
+			Math.max( x1, controlX, x2 ) + padding,
+			Math.max( y1, controlY, y2 ) + padding,
 			options.screen
 		) ) return;
 
@@ -679,7 +729,9 @@
 	 */
 	bm.Draw.circle = function( x, y, radius, options = {} ) {
 
-		if ( !isVisible( x - radius, y - radius, x + radius, y + radius, options.screen ) ) return;
+		const paddedRadius = radius + cullPadding( options );
+
+		if ( !isVisible( x - paddedRadius, y - paddedRadius, x + paddedRadius, y + paddedRadius, options.screen ) ) return;
 
 		const context = ensureLineLayer( options.screen );
 
@@ -692,6 +744,7 @@
 			context.fill();
 		}
 
+		if ( options.stroke !== false ) drawWithGlow( context, options, context.strokeStyle, () => context.stroke() );
 		context.restore();
 
 	};
