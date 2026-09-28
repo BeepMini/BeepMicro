@@ -73,7 +73,7 @@
 		/** Remove splash listeners before the game takes ownership of input. */
 		function removeListeners() {
 
-			canvas.removeEventListener( 'pointerdown', begin );
+			canvas.removeEventListener( 'pointerdown', begin, true );
 			window.removeEventListener( 'keydown', handleKey );
 			cancelAnimationFrame( animationFrame );
 
@@ -81,10 +81,14 @@
 
 
 		/** Start exactly once, retaining the originating user gesture for audio. */
-		function begin() {
+		function begin( event ) {
 
 			if ( !active ) return;
 
+			// Capture the opening tap before menu listeners can queue it as a
+			// selection in the scene that the callback is about to reveal.
+			event?.preventDefault();
+			event?.stopImmediatePropagation();
 			active = false;
 			removeListeners();
 			start?.();
@@ -122,7 +126,9 @@
 		}
 
 
-		canvas.addEventListener( 'pointerdown', begin, { once: true } );
+		// Capturing runs before ordinary canvas listeners such as bm.Menu's touch
+		// handler, allowing the splash to consume its own start gesture.
+		canvas.addEventListener( 'pointerdown', begin, { capture: true, once: true } );
 		window.addEventListener( 'keydown', handleKey );
 		render();
 		pollGamepad();
