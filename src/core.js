@@ -20,6 +20,9 @@ const bm = window.bm = window.bm || {};
 	let updateHandler;
 	let renderHandler;
 	let running = false;
+	let animationRequest = null;
+	// A generation identifies the loop even when game callbacks restart it.
+	let loopGeneration = 0;
 	let previousTime = 0;
 	let accumulatedTime = 0;
 	let previousTapTime = 0;
@@ -113,25 +116,29 @@ const bm = window.bm = window.bm || {};
 	 */
 	bm.frame = function( updateFn, renderFn ) {
 
+		bm.stop();
 		updateHandler = updateFn || function() {};
 		renderHandler = renderFn || function() {};
 		running = true;
 		previousTime = performance.now();
 		accumulatedTime = 0;
 
-		requestAnimationFrame( tick );
+		scheduleTick();
 
 	};
 
 
 	/**
-	 * Stop the loop after the current animation-frame callback completes.
+	 * Cancel the pending frame and stop further work after the active game callback.
 	 *
 	 * @returns {void}
 	 */
 	bm.stop = function() {
 
 		running = false;
+		loopGeneration++;
+		if ( animationRequest !== null ) cancelAnimationFrame( animationRequest );
+		animationRequest = null;
 
 	};
 
@@ -167,12 +174,14 @@ const bm = window.bm = window.bm || {};
 	 * Run zero or more fixed game updates, then one display-synchronised render.
 	 *
 	 * @param {number} now Current requestAnimationFrame timestamp in milliseconds
+	 * @param {number} generation Loop that scheduled this callback
 	 * @returns {void}
 	 * @private
 	 */
-	function tick( now ) {
+	function tick( now, generation ) {
 
-		if ( !running ) return;
+		if ( !running || generation !== loopGeneration ) return;
+		animationRequest = null;
 
 		// Cap elapsed real time so returning to a paused tab cannot create a long
 		// catch-up loop. The update cap below also protects slower devices.
@@ -189,6 +198,8 @@ const bm = window.bm = window.bm || {};
 
 			bm.Core.deltaTime = fixedDeltaTime;
 			updateHandler( fixedDeltaTime );
+			// A stopped or replaced loop must not touch the new loop's timing.
+			if ( !running || generation !== loopGeneration ) return;
 			accumulatedTime -= fixedDeltaTime;
 			updateCount++;
 
@@ -204,11 +215,21 @@ const bm = window.bm = window.bm || {};
 		bm.Core.interpolation = accumulatedTime / fixedDeltaTime;
 
 		renderHandler();
+		if ( !running || generation !== loopGeneration ) return;
 
 		// Renderer is optional because it belongs to a separately-included module.
 		bm.Draw?.present?.();
 
-		requestAnimationFrame( tick );
+		if ( running && generation === loopGeneration ) scheduleTick();
+
+	}
+
+
+	/** Schedule one callback belonging to the current loop generation. */
+	function scheduleTick() {
+
+		const generation = loopGeneration;
+		animationRequest = requestAnimationFrame( now => tick( now, generation ) );
 
 	}
 
